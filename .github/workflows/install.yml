@@ -23,6 +23,16 @@ on:
       - "**.py"
   workflow_dispatch:
 
+# 同一分支连续推送时取消旧的在途打包，发布标签（v*）不取消
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+env:
+  # 两个上游依赖的版本集中管理，下载与缓存 key 共用同一份定义
+  MAA_VERSION: "v4.5.6"
+  MFAWPF_VERSION: "v1.3.0.0"
+
 jobs:
   meta:
     runs-on: ubuntu-latest
@@ -89,27 +99,46 @@ jobs:
         with:
           submodules: true
 
+      - name: Cache MaaFramework & MFAWPF
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            MFA
+          # 版本号变了 key 自然失效，重新下载
+          key: win-${{ matrix.arch }}-maa-${{ env.MAA_VERSION }}-mfawpf-${{ env.MFAWPF_VERSION }}
+
       - name: Download MaaFramework
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         uses: robinraju/release-downloader@v1
         with:
           repository: MaaXYZ/MaaFramework
           fileName: "MAA-win-${{ matrix.arch }}*"
           latest: false
           version: "tag"
-          tag: "v4.5.6"  # 在这里指定 MaaFramework 的版本号
+          tag: "${{ env.MAA_VERSION }}"
           out-file-path: "deps"
           extract: true
 
       - name: Download MFAWPF
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         uses: robinraju/release-downloader@v1
         with:
           repository: SweetSmellFox/MFAWPF
           filename: MFAWPF*
           latest: false
           version: "tag"
-          tag: "v1.3.0.0"  # 在这里指定 MFAWPF 的版本号
+          tag: "${{ env.MFAWPF_VERSION }}"
           out-file-path: MFA
           extract: true
+
+      # 干净环境里 PyQt5 / PyInstaller 的安装解压也占不少时间，缓存 pip 下载目录
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: '~\AppData\Local\pip\cache'
+          key: pip-win-${{ matrix.arch }}-${{ hashFiles('assets/requirements.txt') }}
 
       - name: Install
         shell: bash
