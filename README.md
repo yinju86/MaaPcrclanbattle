@@ -18,7 +18,7 @@
 ## 这是什么
 
 把会战轴（谁在什么时间点开哪个 SET / UB）录进工具，生成一份 MaaFramework 能直接执行的脚本，
-再由 MFAWPF 自动帮你把关卡里的 SET 开关和 UB 点出来。
+再由工具自带的执行面板把关卡里的 SET 开关和 UB 点出来 —— 不需要再另外装 MFAWPF。
 
 - **纯图像识别**，不读内存、不修改游戏 —— **但是怕就别用**
 - **仅支持 1280\*720 分辨率**，模拟器/设备请按这个设置
@@ -61,9 +61,12 @@
 也可以直接从**暂停界面**开始（V4.0.1 起）：脚本开场多认一条 `fh.png`（暂停界面的返回按钮），
 命中就先点掉它，再接着开 auto / 开连击，不必每次都退回预备挑战界面。
 
-### 4. 运行 MFAWPF.exe，执行脚本
+### 4. 菜单「脚本运行」→ 运行脚本…，执行脚本
 
-在 MFAWPF 的任务列表里选刚生成的脚本名即可。
+在「脚本」下拉里选刚生成的那条轴，点「开始执行」即可。设备会自动扫描 ADB，
+扫描不到就在模拟器里确认 ADB 已开、没被别的程序占用。
+
+> 4.2 起执行链路内置了，不再需要 MFAWPF.exe 和 .NET 8 桌面运行库。
 
 ## 使用方法详解
 
@@ -193,15 +196,23 @@ generator.exe import "码" --no-script                       # 只解码，不�
 # 调 AI 识别一张轴图（用 ai_config.json 里配好的接口）
 generator.exe image 轴图.png --out .\install
 
+# 连设备执行已生成的脚本（不需要开界面）
+generator.exe run --out .\install                     # 不带 --task 时列出可用脚本
+generator.exe run --out .\install --task 34067W       # 跑指定脚本
+generator.exe run --out .\install --task 34067W --device 1 --timeout 600
+
 # 版本号
 generator.exe version
 ```
 
 | 参数 | 说明 |
 |---|---|
-| `--out DIR` | 脚本输出目录，默认是程序所在目录（`resource/` 和 `interface.json` 就在那儿） |
+| `--out DIR` | 脚本目录，默认是程序所在目录（`resource/` 和 `interface.json` 就在那儿） |
 | `--speed N` | 识别速度，默认 200（100 快速 / 200 中速 / 300 慢速） |
 | `--no-script` | 只解码/只识别，不写脚本 |
+| `--task NAME` | `run` 用：脚本名或 entry；不填则列出全部 |
+| `--device N` | `run` 用：设备序号，默认 0（多开模拟器时用） |
+| `--timeout N` | `run` 用：执行超时秒数，0（默认）表示不限 |
 | `--report FILE` | 把输出同时写一份到文件 |
 
 几点提示：
@@ -228,16 +239,19 @@ generator.exe version
 
 ```
 ├── generator.py            # 图形界面主程序，也是命令行入口
+├── runner.py               # 自带执行器：连设备 / 加载资源 / 跑脚本（MaaFramework Python 绑定）
+├── runner_ui.py            # 「脚本运行」面板（替代 MFAWPF 的界面部分）
 ├── sync_tencent_sheet.py   # 在线轴取数：腾讯文档分享表 → 分享码（纯标准库，可单跑）
-├── cli.py                  # 命令行接口（decode / import / image / version）
+├── cli.py                  # 命令行接口（decode / import / image / run / version）
 ├── pipeline.py             # 生成 MaaFramework pipeline JSON（SET / 单次UB 两种）
 ├── sharecode.py            # 分享码编解码（base62）
-├── install.py              # 打包安装目录（deps / 资源 / skill / README）
+├── install.py              # 打包安装目录（资源 / skill / README）
 ├── configure.py            # OCR 模型配置
 ├── check_resource.py       # 校验 resource 目录能否被 MaaFramework 加载
+├── generator.spec          # PyInstaller 打包配置（带 maafw native 与 MaaAgentBinary）
 ├── assets/
 │   ├── interface.json      # MaaFramework 接口定义
-│   ├── requirements.txt    # Python 依赖（PyQt5 / Requests）
+│   ├── requirements.txt    # Python 依赖（PyQt5 / Requests / maafw）
 │   ├── config/             # MaaFramework 配置
 │   └── resource/           # 识别模板图、pipeline 目录、图标
 ├── .workbuddy/skills/      # 自带的 WorkBuddy skill
@@ -245,30 +259,28 @@ generator.exe version
 ```
 
 运行时产物（不进仓库）：`resource/pipeline/*.json`、`interface.json`、`ai_config.json`、
-`自动保存的分享码.txt`、`不自动获取的轴.txt`、`在线轴缓存.json`、`install/`。
+`自动保存的分享码.txt`、`不自动获取的轴.txt`、`在线轴缓存.json`、`config/`、`install/`。
 
 ## 从源码构建
 
 ```bash
-# 1. 拉代码（带子模块）
+# 1. 拉代码（带子模块，OCR 模型在 MaaCommonAssets 里）
 git clone --recursive https://github.com/yinju86/MaaPcrclanbattle.git
 cd MaaPcrclanbattle
 
-# 2. 装依赖
+# 2. 装依赖（需要 Python 3.12；maafw 的 wheel 自带 MaaFramework native 与 MaaAgentBinary）
 pip install -r assets/requirements.txt
 
 # 3. 直接运行界面（调试用，不需要打包）
 python generator.py
 
-# 4. 打完整安装目录：先把 MaaFramework 和 MFAWPF 下好
-#    MaaFramework 解压到 deps/，MFAWPF.exe 放到 MFA/（版本见 .github/workflows/install.yml）
-python install.py v4.0.1
-cp MFA/MFAWPF.exe install/
+# 4. 打安装目录（资源 + skill + README）
+python install.py v4.2.0
 
-# 5. 打包 exe
+# 5. 打包并放进安装目录（用 spec，别用 --onefile）
 pip install pyinstaller
-pyinstaller --onefile -w --icon=assets/resource/kyouka.ico generator.py
-cp dist/generator.exe install/
+pyinstaller --noconfirm generator.spec
+cp -r dist/generator/. install/
 ```
 
 不想本地折腾的话：**打一个 `v*` 标签推上去**，GitHub Actions 会自动跑上述流程并发布 Release
@@ -280,11 +292,9 @@ cp dist/generator.exe install/
 2. 最好设置二倍速，不支持四倍速
 3. 支持 bossub 后，需要自己设定读秒后延迟时间（现实时间）
 4. 虽然设定了最后自己按暂停，但是还是有滑刀风险
-5. 使用 MaaPicli 时弹窗报错，应用程序错误：应用程序无法正常启动
-
-![缺少运行库](https://github.com/user-attachments/assets/942df84b-f47d-4bb5-98b5-ab5d44bc7c2a)
-
-一般是电脑缺少某些运行库，请安装一下 [vc_redist](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
+5. 提示「应用程序无法正常启动」时，多半是电脑缺少 VC++ 运行库；发布包里已经带了
+   `msvcp140.dll` / `vcruntime140.dll`，仍然报错就装一下
+   [vc_redist](https://aka.ms/vs/17/release/vc_redist.x64.exe)。
 
 ## 常见问题
 
@@ -302,10 +312,23 @@ cp dist/generator.exe install/
 **单次UB 生成出来点错人**
 「使用角色」的顺序必须和轴里 1→5 号位一致，名字也要完全一样（含昵称写法）。
 
+**「脚本运行」里设备列表是空的**
+模拟器还没启动、ADB 没打开，或者 ADB 被别的程序（另一个 MAA 项目、Android Studio）占着。
+先把模拟器开起来，再点「刷新设备」。
+
+**「脚本运行」里脚本列表是空的**
+列表读的是 `interface.json` 的 task，只有用「生成脚本」生成过的轴才会出现在里面。
+生成完点一下「刷新脚本」。
+
+**执行时提示「加载 MaaFramework 失败」**
+源码运行先 `pip install -r assets/requirements.txt`；用发布包的话，确认
+`generator.exe` 旁边的 `_internal` 目录还在（整个文件夹一起拷，别只拷 exe）。
+
 ## 鸣谢
 
-本项目由 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)** 和
-**[MFAWPF](https://github.com/SweetSmellFox/MFAWPF)** 强力驱动！
+本项目由 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)** 强力驱动！
+4.2 之前的执行界面由 **[MFAWPF](https://github.com/SweetSmellFox/MFAWPF)** 提供，
+现在换成了自带的执行面板（`runner.py` + `runner_ui.py`）。
 识别用的公共资源来自 [MaaCommonAssets](https://github.com/MaaXYZ/MaaCommonAssets)。
 
 ## 开源协议

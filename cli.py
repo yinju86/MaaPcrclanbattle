@@ -7,6 +7,7 @@
     generator.exe decode "D4 34067W:wgpsXuql8ezlbxgaMK!"
     generator.exe import "D4 34067W:wgpsXuql8ezlbxgaMK!" --out .\\install
     generator.exe image 轴图.png --out .\\install
+    generator.exe run --out .\\install --task 34067W
     generator.exe version
 
 不带任何参数运行时仍然是图形界面（见 generator.py 的 `__main__`）。
@@ -416,12 +417,61 @@ def _cmd_image(args):
     _emit(f"生成脚本：{script_path}（已注册到 interface.json）")
 
 
+def _cmd_run(args):
+    """连接设备并执行一条已生成的脚本（不需要图形界面）。"""
+    import runner                     # 延迟导入：只有这条命令碰 MaaFramework
+
+    target = _enter_out_dir(args.out)
+    tasks = runner.load_tasks(target)
+
+    if not args.task:
+        _emit(f"目录：{target}")
+        if not tasks:
+            _emit("（还没有生成过脚本）")
+            return
+        _emit("可用脚本：")
+        for name, entry in tasks:
+            _emit(f"  {name}    entry={entry}")
+        _emit("")
+        _emit("用 --task 指定其中一个，例如：generator.exe run --task 34067W")
+        return
+
+    entry = None
+    for name, ent in tasks:
+        if args.task in (name, ent):
+            entry = ent
+            break
+    if entry is None:
+        raise CliError(f"没有找到脚本「{args.task}」。不带 --task 可以列出全部。")
+
+    try:
+        r = runner.Runner(target, log=_emit)
+        devices = r.list_devices()
+        if not devices:
+            raise CliError("没有找到 ADB 设备：确认模拟器已启动、ADB 没被别的程序占用。")
+        if not 0 <= args.device < len(devices):
+            raise CliError(f"设备序号 {args.device} 超出范围（共 {len(devices)} 台）")
+
+        device = devices[args.device]
+        _emit(f"设备：{device['name']}（{device['address']}）")
+        r.connect(device)
+        r.load_resource()
+        _emit(f"开始执行：{entry}")
+        ok = r.run(entry, timeout=args.timeout)
+    except runner.RunnerError as exc:
+        raise CliError(str(exc)) from None
+
+    if not ok:
+        raise CliError("任务没有成功结束（识别没命中或中途被停止）。")
+    _emit("执行完成。")
+
+
 def _cmd_version(_args):
     _emit(f"MaaPcrclanbattle {get_version()}")
 
 
 # ---------------------------------------------------------------- 入口
-SUBCOMMANDS = ("decode", "import", "image", "version")
+SUBCOMMANDS = ("decode", "import", "image", "run", "version")
 ROOT_FLAGS = ("-h", "--help", "-V", "--version")
 
 
@@ -443,7 +493,8 @@ def build_parser():
         epilog="示例：\n"
                "  generator.exe decode \"D4 34067W:wgpsXuql8ezlbxgaMK!\"\n"
                "  generator.exe import \"码\" --out .\\install\n"
-               "  generator.exe image 轴图.png\n",
+               "  generator.exe image 轴图.png\n"
+               "  generator.exe run --out .\\install --task 34067W\n",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-V", "--version", action="store_true", help="打印版本号")
     sub = parser.add_subparsers(dest="command", metavar="<命令>")
@@ -464,6 +515,16 @@ def build_parser():
     p.add_argument("--speed", type=int, default=200,
                    help="识别速度，默认 200（100 快速 / 200 中速 / 300 慢速）")
     p.add_argument("--no-script", action="store_true", help="只识别，不生成脚本")
+
+    p = sub.add_parser("run", parents=[_COMMON],
+                       help="连接设备并执行已生成的脚本")
+    p.add_argument("--task", metavar="NAME",
+                   help="脚本名或 entry；不填则列出可用脚本")
+    p.add_argument("--device", type=int, default=0,
+                   help="设备序号，默认 0（多开模拟器时用）")
+    p.add_argument("--out", metavar="DIR", help="脚本所在目录（默认程序所在目录）")
+    p.add_argument("--timeout", type=int, default=0,
+                   help="执行超时秒数，0 表示不限")
 
     sub.add_parser("version", parents=[_COMMON], help="打印版本号")
     return parser
@@ -491,6 +552,8 @@ def main(argv):
             _cmd_import(args)
         elif args.command == "image":
             _cmd_image(args)
+        elif args.command == "run":
+            _cmd_run(args)
         else:
             parser.error(f"未知命令：{args.command}")
     except CliError as exc:

@@ -445,6 +445,8 @@ build
 install
 dist
 *.spec
+# 但项目自己的打包配置要入库（CI 用 pyinstaller generator.spec）
+!generator.spec
 
 # Tools
 tools/ImageCropper/**/*.png
@@ -468,3 +470,7 @@ tools/ImageCropper/**/*.png
 # 在线轴同步的运行时文件：手动删掉的轴名单、最近一次成功取数的缓存
 /不自动获取的轴.txt
 /在线轴缓存.json
+
+# 运行时目录：Toolkit 初始化会写 config/，Maa 的日志在 debug/
+/config/
+/debug/

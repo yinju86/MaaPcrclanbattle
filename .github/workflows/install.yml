@@ -11,6 +11,7 @@ on:
       - "assets/**"
       - ".workbuddy/skills/**"
       - "README.md"
+      - "generator.spec"
       - "**.py"
   pull_request:
     branches:
@@ -20,6 +21,7 @@ on:
       - "assets/**"
       - ".workbuddy/skills/**"
       - "README.md"
+      - "generator.spec"
       - "**.py"
   workflow_dispatch:
 
@@ -27,11 +29,6 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-
-env:
-  # 两个上游依赖的版本集中管理，下载与缓存 key 共用同一份定义
-  MAA_VERSION: "v4.5.6"
-  MFAWPF_VERSION: "v1.3.0.0"
 
 jobs:
   meta:
@@ -63,95 +60,39 @@ jobs:
       tag: ${{ steps.set_tag.outputs.tag }}
       is_release: ${{ steps.set_tag.outputs.is_release }}
 
-  update:
-    needs: meta
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-    
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - name: update
-        shell: bash
-        run: |
-          mkdir -p ./update
-          rsync -av --exclude='MaaCommonAssets' ./assets/ ./update/
-
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: update
-          path: "update"
-
   windows:
     needs: meta
     runs-on: windows-latest
     strategy:
       matrix:
-        arch: [x86_64]     # 删除 aarch64，只保留 x86_64
+        arch: [x86_64]
       fail-fast: false
 
     steps:
+      # MaaCommonAssets 是子模块，OCR 模型（configure.py）从这里取
       - uses: actions/checkout@v4
         with:
           submodules: true
 
-      - name: Cache MaaFramework & MFAWPF
-        id: cache-deps
-        uses: actions/cache@v4
+      # 固定 3.12：PyQt5_sip 12.15.0 没有 3.13 的 wheel，3.13 上会退化成源码编译
+      - uses: actions/setup-python@v5
         with:
-          path: |
-            deps
-            MFA
-          # 版本号变了 key 自然失效，重新下载
-          key: win-${{ matrix.arch }}-maa-${{ env.MAA_VERSION }}-mfawpf-${{ env.MFAWPF_VERSION }}
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: assets/requirements.txt
 
-      - name: Download MaaFramework
-        if: steps.cache-deps.outputs.cache-hit != 'true'
-        uses: robinraju/release-downloader@v1
-        with:
-          repository: MaaXYZ/MaaFramework
-          fileName: "MAA-win-${{ matrix.arch }}*"
-          latest: false
-          version: "tag"
-          tag: "${{ env.MAA_VERSION }}"
-          out-file-path: "deps"
-          extract: true
-
-      - name: Download MFAWPF
-        if: steps.cache-deps.outputs.cache-hit != 'true'
-        uses: robinraju/release-downloader@v1
-        with:
-          repository: SweetSmellFox/MFAWPF
-          filename: MFAWPF*
-          latest: false
-          version: "tag"
-          tag: "${{ env.MFAWPF_VERSION }}"
-          out-file-path: MFA
-          extract: true
-
-      # 干净环境里 PyQt5 / PyInstaller 的安装解压也占不少时间，缓存 pip 下载目录
-      - name: Cache pip
-        uses: actions/cache@v4
-        with:
-          path: '~\AppData\Local\pip\cache'
-          key: pip-win-${{ matrix.arch }}-${{ hashFiles('assets/requirements.txt') }}
-
+      # 依赖只剩 PyPI 上的 maafw（wheel 自带 MaaFramework native 与 MaaAgentBinary），
+      # 不再下载 MaaFramework / MFAWPF 的 release 包。
       - name: Install
         shell: bash
         run: |
           python ./install.py ${{ needs.meta.outputs.tag }}
-          cp ./MFA/MFAWPF.exe ./install
-          # url项示例  https://github.com/SweetSmellFox/MFAWPF
-          jq --arg version_name "MaaPcrclanbattle" --arg url ""https://github.com/yinju86/MaaPcrclanbattle"" --arg version ${{ needs.meta.outputs.tag }} '. + {"name": $version_name, "url": $url,"version": $version}' ./assets/interface.json > ./install/interface.json
+          jq --arg version_name "MaaPcrclanbattle" --arg url "https://github.com/yinju86/MaaPcrclanbattle" --arg version ${{ needs.meta.outputs.tag }} '. + {"name": $version_name, "url": $url,"version": $version}' ./assets/interface.json > ./install/interface.json
           pip install pyinstaller
           pip install -r assets/requirements.txt
 
       # 打包前先把命令行接口跑一遍：它是打包后给脚本/别的程序调用的入口，
-      # 顺手也验证了 generator.py 能正常 import（含 cli / pipeline）。
+      # 顺手也验证了 generator.py 能正常 import（含 cli / pipeline / runner）。
       - name: Smoke test CLI
         shell: bash
         run: |
@@ -159,11 +100,19 @@ jobs:
           python ./generator.py decode "wgpsXuql8ezlbxgaMK!"
           python ./generator.py --help
 
-      - name: Build generator.exe
+      # 单独验一遍 MaaFramework：python 绑定能加载 native、Toolkit 能初始化。
+      # 放在打包前，出问题能一眼看出是依赖问题还是打包配置问题。
+      - name: Smoke test runner
         shell: bash
         run: |
-          pyinstaller --onefile -w --icon=assets/resource/kyouka.ico generator.py
-          cp ./dist/generator.exe ./install
+          python -c "import runner; print('devices:', runner.Runner('install').list_devices())"
+
+      - name: Build generator
+        shell: bash
+        run: |
+          pyinstaller --noconfirm generator.spec
+          cp -r ./dist/generator/. ./install/
+          ls -l ./install/generator.exe
 
       - uses: actions/upload-artifact@v4
         with:

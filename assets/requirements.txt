@@ -1,3 +1,9 @@
 PyQt5==5.15.11
 PyQt5_sip==12.15.0
 Requests==2.32.3
+# MaaFramework 官方 Python 绑定：wheel 里自带 MaaFramework.dll / onnxruntime /
+# opencv 等 native 库，maaagentbinary 提供 ADB 用的 minicap/minitouch。
+# 打包时由 generator.spec 一并收进安装目录，替代原来的 MFAWPF.exe。
+maafw==4.5.6
+# maafw 依赖 numpy 做图像缓冲；2.x 没在 4.5.6 上验证过，先锁 1.x
+numpy<2
