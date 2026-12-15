@@ -1,4 +1,10 @@
 import sys
+
+# 必须在 import PyQt5 之前：Qt 自带旧版 msvcp140，会把 MaaFramework 的加载搞崩
+import dll_guard
+
+dll_guard.preload_msvcp()
+
 from PyQt5.QtWidgets import QLineEdit,QApplication, QWidget,QLabel, QVBoxLayout, QTableWidget, QTableWidgetItem, QComboBox, QPushButton, QCheckBox, QMessageBox,QHBoxLayout,QDialog,QTextEdit, QMenuBar, QMenu, QActionGroup, QFileDialog
 from PyQt5.QtCore import Qt, QPoint, QThread, pyqtSignal, QBuffer, QIODevice, QTimer
 from PyQt5.QtGui import QIntValidator, QImage, QPixmap, QKeySequence
@@ -550,7 +556,7 @@ class MainWindow(QWidget):
         QTimer.singleShot(2000, self._auto_sync_shared_scripts)
 
     def initUI(self):
-        self.setWindowTitle('轴输入窗口')
+        self.setWindowTitle('轴生成 / 分享码')
         self.setGeometry(100, 100, 1000, 600)
 
         # 添加菜单栏
@@ -2044,6 +2050,11 @@ if __name__ == '__main__':
         sys.exit(cli.main(sys.argv[1:]))
 
     app = QApplication(sys.argv)
-    main_win = MainWindow()
-    main_win.show()
+
+    # 主界面是「执行台」：多开并行跑轴。轴生成/分享码那句低频繁操作
+    # 收进按钮，点开才是原来的 MainWindow。
+    from cockpit_ui import CockpitWindow
+
+    cockpit = CockpitWindow(generator_factory=MainWindow)
+    cockpit.show()
     sys.exit(app.exec_())

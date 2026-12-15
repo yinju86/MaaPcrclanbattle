@@ -57,6 +57,26 @@ def load_tasks(base_dir=None):
     return tasks
 
 
+def _focus_text(focus):
+    """把节点 focus 压成一行提示。
+
+    MaaFramework 里 focus 一般是 {"start": "...", "end": "..."}，
+    优先用开头那句（正是执行前想看到的东西）。
+    """
+    if not focus:
+        return ""
+    if isinstance(focus, dict):
+        for key in ("start", "end"):
+            value = focus.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return ""
+    if isinstance(focus, (list, tuple)):
+        parts = [str(x).strip() for x in focus if str(x).strip()]
+        return " / ".join(parts)
+    return str(focus).strip()
+
+
 class Runner:
     """一条执行链路：设备 → 控制器 → 资源 → 任务器。
 
@@ -69,9 +89,11 @@ class Runner:
         r.run(entry)
     """
 
-    def __init__(self, base_dir=None, log=None):
+    def __init__(self, base_dir=None, log=None, progress=None):
         self.base_dir = Path(base_dir).resolve() if base_dir else Path.cwd()
         self._log_cb = log or (lambda _message: None)
+        # progress(kind, name, text)：界面上的「实时进度」用，kind 见 _emit_progress
+        self._progress_cb = progress or (lambda _kind, _name, _text: None)
 
         self._notification = None
         self._resource = None
@@ -91,9 +113,18 @@ class Runner:
     def log(self, message):
         self._log(message)
 
+    def _emit_progress(self, kind, name, text=""):
+        try:
+            self._progress_cb(kind, name, text)
+        except Exception:
+            pass
+
     # -------------------------------------------------------- 框架加载
     def _binding(self):
         """延迟加载 maafw，并把「缺库」翻译成人话。"""
+        import dll_guard
+
+        dll_guard.preload_msvcp()
         try:
             import maa  # noqa: F401  仅用于确认包在
             from maa.notification_handler import (  # noqa: F401
@@ -129,16 +160,30 @@ class Runner:
         from maa.notification_handler import NotificationHandler, NotificationType
 
         log = self._log
+        progress = self._emit_progress
 
         class Handler(NotificationHandler):
             def on_tasker_task(self, noti_type, detail):
                 entry = getattr(detail, "entry", "")
                 if noti_type == NotificationType.Starting:
                     log(f"开始执行：{entry}")
+                    self._progress("task", entry, "start")
                 elif noti_type == NotificationType.Succeeded:
                     log(f"执行完成：{entry}")
+                    self._progress("task", entry, "succeeded")
                 elif noti_type == NotificationType.Failed:
                     log(f"执行失败：{entry}（画面没对上，或设备中途断开）")
+                    self._progress("task", entry, "failed")
+
+            def on_node_recognition(self, noti_type, detail):
+                # 每识别命中一个节点就报一次，界面上就是「实时进度」
+                if noti_type != NotificationType.Succeeded:
+                    return
+                self._progress(
+                    "node",
+                    getattr(detail, "name", ""),
+                    _focus_text(getattr(detail, "focus", None)),
+                )
 
             def on_controller_action(self, noti_type, detail):
                 # 只提示连接环节，点击/滑动太密，会把日志刷没
@@ -148,6 +193,12 @@ class Runner:
             def on_unknown_notification(self, msg, details):
                 if msg.startswith("Controller"):
                     log(f"{msg} {details}")
+
+            def _progress(self, kind, name, text):
+                try:
+                    progress(kind, name, text)
+                except Exception:
+                    pass
 
         self._notification = Handler()
         return self._notification
@@ -263,10 +314,39 @@ class Runner:
             except Exception:
                 pass
 
-    def _wait(self, job, timeout, what):
+    # ------------------------------------------------------------ 调试
+    @property
+    def ready(self):
+        return self._resource is not None and self._controller is not None
+
+    def screencap(self):
+        """截一张当前画面（BGR ndarray），调试面板用。"""
+        if self._controller is None:
+            raise RunnerError("还没连接设备，截不到画面。")
+        job = self._controller.post_screencap()
+        self._wait(job, 10, "截图", cancellable=False)
+        if not job.succeeded:
+            raise RunnerError("截图失败：设备可能已经断开。")
+        return job.get()
+
+    def click(self, x, y):
+        """在设备画面上点一下，调试面板用。"""
+        if self._controller is None:
+            raise RunnerError("还没连接设备，点不了。")
+        job = self._controller.post_click(int(x), int(y))
+        self._wait(job, 10, "点击", cancellable=False)
+        return bool(job.succeeded)
+
+    def node_data(self, name):
+        """取某条 pipeline 节点的定义（dict），调试面板用。"""
+        if self._resource is None:
+            raise RunnerError("还没加载资源，查不到节点。")
+        return self._resource.get_node_data(name)
+
+    def _wait(self, job, timeout, what, cancellable=True):
         deadline = time.monotonic() + timeout if timeout else None
         while not job.done:
-            if self._stop.is_set():
+            if cancellable and self._stop.is_set():
                 raise RunnerError(f"{what}已停止")
             if deadline is not None and time.monotonic() > deadline:
                 raise RunnerError(f"{what}超时（{timeout} 秒）")
