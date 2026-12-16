@@ -33,10 +33,11 @@ class _Worker(QThread):
     queue_size = pyqtSignal(int)
     task_done = pyqtSignal(str, bool)
 
-    def __init__(self, base_dir, device, parent=None):
+    def __init__(self, base_dir, device, debug=None, parent=None):
         super().__init__(parent)
         self.base_dir = base_dir
         self.device = device
+        self.debug = debug
         self._queue = queue.Queue()
         self._runner = None
         self._closing = False
@@ -69,6 +70,8 @@ class _Worker(QThread):
             self.base_dir,
             log=self.log.emit,
             progress=self._on_progress,
+            debug=self.debug,
+            tag=self.device.get("name") or self.device.get("address") or "",
         )
         self._runner = active
         try:
@@ -111,10 +114,11 @@ class DeviceSession(QObject):
     changed = pyqtSignal()
     log_message = pyqtSignal(str)
 
-    def __init__(self, device, base_dir, parent=None):
+    def __init__(self, device, base_dir, debug=None, parent=None):
         super().__init__(parent)
         self.device = device
         self.base_dir = base_dir
+        self.debug = debug
 
         self.state = STATE_OFFLINE
         self.current = ""          # 正在跑的轴名
@@ -148,7 +152,7 @@ class DeviceSession(QObject):
     def dispatch(self, name, entry):
         """把一条轴放进这台设备的队列；线程没起来就现在起来（会先连设备）。"""
         if self._worker is None or not self._worker.isRunning():
-            self._worker = _Worker(self.base_dir, self.device)
+            self._worker = _Worker(self.base_dir, self.device, debug=self.debug)
             self._worker.log.connect(self.log_message)
             self._worker.state.connect(self._on_state)
             self._worker.task.connect(self._on_task)

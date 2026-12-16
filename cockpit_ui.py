@@ -19,8 +19,8 @@ import dll_guard
 
 dll_guard.preload_msvcp()   # 先于 PyQt5：见 dll_guard 的说明
 
-from PyQt5.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
-from PyQt5.QtGui import QImage, QPixmap
+from PyQt5.QtCore import QSize, Qt, QThread, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices, QImage, QPixmap
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMessageBox,
@@ -182,6 +182,8 @@ class CockpitWindow(QWidget):
         self._cards = {}
         self._rows = {}
         self._sessions = []
+        # 调试模式的共享开关：每次启动新建（默认关闭、不保存上次状态）
+        self.debug_options = runner.DebugOptions()
 
         self.setWindowTitle("MaaPcrclanbattle 执行台")
         self.resize(1180, 760)
@@ -206,6 +208,14 @@ class CockpitWindow(QWidget):
         title.setStyleSheet("font-size:16px; font-weight:600;")
         bar.addWidget(title)
         bar.addStretch(1)
+        # 调试模式：默认关闭，每次打开都重置；开启后每次点击前的那一帧存到 debug/clicks
+        self.debug_mode_box = QCheckBox("调试模式（存点击前帧）")
+        self.debug_mode_box.setChecked(False)
+        self.debug_mode_box.setToolTip(
+            "开启后，每次点击发出前的画面会存到 debug/clicks/；"
+            "默认关闭，每次启动都会重置为关闭")
+        self.debug_mode_box.toggled.connect(self._on_debug_mode_toggled)
+        bar.addWidget(self.debug_mode_box)
         self.scan_button = QPushButton("扫描设备")
         self.scan_button.clicked.connect(self.scan_devices)
         self.stop_all_button = QPushButton("全部停止")
@@ -322,6 +332,10 @@ class CockpitWindow(QWidget):
         self.auto_shot_box = QCheckBox("每秒刷新")
         self.auto_shot_box.toggled.connect(self._toggle_auto_shot)
         row.addWidget(self.auto_shot_box)
+        self.open_dir_button = QPushButton("点击帧目录")
+        self.open_dir_button.setToolTip("打开 debug/clicks（调试模式保存的点击前帧）")
+        self.open_dir_button.clicked.connect(self.open_click_dir)
+        row.addWidget(self.open_dir_button)
         layout.addLayout(row)
 
         self.shot_label = _ImageLabel()
@@ -372,7 +386,8 @@ class CockpitWindow(QWidget):
         for device in devices:
             found = existing.pop(device["address"], None)
             if found is None:
-                found = session_mod.DeviceSession(device, self.base_dir, self)
+                found = session_mod.DeviceSession(
+                    device, self.base_dir, debug=self.debug_options, parent=self)
                 found.changed.connect(self._on_session_changed)
                 found.log_message.connect(
                     lambda message, sess=found: self.append_log(sess, message))
@@ -492,6 +507,21 @@ class CockpitWindow(QWidget):
         sess.dispatch(name, entry)
         self.tabs.setCurrentIndex(0)
         self.append_log(sess, f"已派发：{name}")
+
+    def _on_debug_mode_toggled(self, checked):
+        self.debug_options.enabled = bool(checked)
+        target = self.base_dir / "debug" / "clicks"
+        if checked:
+            self.append_log(None, f"调试模式已开启：每次点击前的一帧会存到 {target}")
+            self.status_label.setText(f"调试模式：开（点击前帧 → {target}）")
+        else:
+            self.append_log(None, "调试模式已关闭")
+            self.status_label.setText("调试模式：关")
+
+    def open_click_dir(self):
+        target = self.base_dir / "debug" / "clicks"
+        target.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
 
     # ============================================================ 进度/日志
     def _on_session_changed(self):

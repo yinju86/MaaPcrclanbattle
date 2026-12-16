@@ -7,7 +7,7 @@
 这一层其实只是 MaaFramework 的薄封装，本模块用官方 Python 绑定（maafw）
 直接实现：
 
-- 界面：runner_ui.py（PyQt5 对话框，挂在 generator 的菜单里）
+- 界面：cockpit_ui.py（执行台，多开并行）
 - 命令行：cli.py 的 `run` 子命令
 
 本模块不 import PyQt5，也不在导入时就 import maa —— 只有真要跑的时候才加载，
@@ -15,6 +15,8 @@
 """
 
 import json
+import queue
+import re
 import threading
 import time
 from pathlib import Path
@@ -29,6 +31,93 @@ TASK_TIMEOUT = 0
 
 class RunnerError(RuntimeError):
     """执行链路上的可预期错误，界面/命令行直接显示这句话。"""
+
+
+class DebugOptions:
+    """调试模式的共享开关。
+
+    主界面每次打开都新建一个（默认关闭、不落盘），所有设备会话共用同一个实例，
+    所以界面上勾一下对所有已经连着的设备立即生效，不用重连。
+    """
+
+    def __init__(self):
+        self.enabled = False
+
+
+class _ClickDumper:
+    """把每次点击前的那一帧存成 PNG。
+
+    写盘（PNG 编码 + 落盘）放在后台线程：通知回调里只做一次数组拷贝，
+    不能因为开调试模式就多花几十毫秒，把出刀时序拖慢。
+    """
+
+    def __init__(self, out_dir, tag=""):
+        self.out_dir = Path(out_dir)
+        self.tag = tag or "device"
+        self._queue = queue.Queue()
+        self._thread = None
+
+    def submit(self, frame, node, param, log):
+        self._ensure_thread()
+        self._queue.put((time.time(), frame, node or "", dict(param or {}), log))
+
+    def _ensure_thread(self):
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="maa-click-dump", daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while True:
+            stamp, frame, node, param, log = self._queue.get()
+            try:
+                path = self._save(frame, stamp, node, param)
+                detail = f"节点 {node or '?'}"
+                if "x" in param and "y" in param:
+                    detail += f"，点击 ({param['x']}, {param['y']})"
+                log(f"[调试] 点击前帧：{path.name}（{detail}）")
+            except Exception as exc:              # noqa: BLE001
+                try:
+                    log(f"[调试] 保存点击前帧失败：{exc}")
+                except Exception:
+                    pass
+
+    def _save(self, frame, stamp, node, param):
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        local = time.localtime(stamp)
+        millis = int((stamp - int(stamp)) * 1000)
+        safe_node = re.sub(r'[\\/:*?"<>|\s]+', "_", node) or "node"
+        coord = ""
+        if "x" in param and "y" in param:
+            coord = f"_x{param['x']}_y{param['y']}"
+        name = (time.strftime("%Y%m%d-%H%M%S", local)
+                + f"-{millis:03d}_{self.tag}_{safe_node}{coord}.png")
+        path = self.out_dir / name
+        _write_png(frame, path)
+        return path
+
+
+def _write_png(frame, path):
+    """把 MaaFramework 给的 BGR numpy 帧写成 PNG（无头环境也能用）。"""
+    image = _ndarray_to_qimage(frame)
+    if not image.save(str(path), "PNG"):
+        raise RuntimeError("QImage.save 返回失败")
+
+
+def _ndarray_to_qimage(frame):
+    from PyQt5.QtGui import QImage
+
+    if frame.ndim == 2:
+        frame = frame[:, :, None]
+    height, width, channels = frame.shape[0], frame.shape[1], frame.shape[2]
+    if channels == 1:
+        image = QImage(frame.data, width, height, frame.strides[0],
+                       QImage.Format_Grayscale8)
+    else:
+        image = QImage(frame.data, width, height, frame.strides[0],
+                       QImage.Format_RGB888).rgbSwapped()
+    return image.copy()
 
 
 def load_tasks(base_dir=None):
@@ -80,7 +169,7 @@ def _focus_text(focus):
 class Runner:
     """一条执行链路：设备 → 控制器 → 资源 → 任务器。
 
-    典型用法（见 runner_ui._Worker.run）：
+    典型用法（见 session._Worker.run）：
 
         r = Runner(base_dir)
         device = r.list_devices()[0]
@@ -89,11 +178,18 @@ class Runner:
         r.run(entry)
     """
 
-    def __init__(self, base_dir=None, log=None, progress=None):
+    def __init__(self, base_dir=None, log=None, progress=None,
+                 debug=None, tag=""):
         self.base_dir = Path(base_dir).resolve() if base_dir else Path.cwd()
         self._log_cb = log or (lambda _message: None)
         # progress(kind, name, text)：界面上的「实时进度」用，kind 见 _emit_progress
         self._progress_cb = progress or (lambda _kind, _name, _text: None)
+        # 调试模式共享开关（DebugOptions），None 表示不启用
+        self._debug = debug
+        # 存点击前帧时用作文件名前缀，区分多开时的设备
+        self.tag = re.sub(r'[\\/:*?"<>|\s]+', "_", str(tag or "")) or "device"
+        self._current_node = ""
+        self._dumper = None
 
         self._notification = None
         self._resource = None
@@ -161,6 +257,7 @@ class Runner:
 
         log = self._log
         progress = self._emit_progress
+        owner = self
 
         class Handler(NotificationHandler):
             def on_tasker_task(self, noti_type, detail):
@@ -179,16 +276,27 @@ class Runner:
                 # 每识别命中一个节点就报一次，界面上就是「实时进度」
                 if noti_type != NotificationType.Succeeded:
                     return
+                name = getattr(detail, "name", "")
+                if name:
+                    owner._current_node = name
                 self._progress(
                     "node",
-                    getattr(detail, "name", ""),
+                    name,
                     _focus_text(getattr(detail, "focus", None)),
                 )
 
+            def on_node_action(self, noti_type, detail):
+                if noti_type == NotificationType.Starting:
+                    owner._current_node = getattr(detail, "name", "") or owner._current_node
+
             def on_controller_action(self, noti_type, detail):
+                action = getattr(detail, "action", "")
                 # 只提示连接环节，点击/滑动太密，会把日志刷没
-                if getattr(detail, "action", "") == "connect":
+                if action == "connect":
                     log(f"设备连接：{noti_type.name}")
+                    return
+                if noti_type == NotificationType.Starting:
+                    owner._maybe_dump_click(action, getattr(detail, "param", None))
 
             def on_unknown_notification(self, msg, details):
                 if msg.startswith("Controller"):
@@ -202,6 +310,34 @@ class Runner:
 
         self._notification = Handler()
         return self._notification
+
+    # ------------------------------------------------------------ 调试模式
+    def _maybe_dump_click(self, action, param):
+        """调试模式：点击刚要发出去时，把控制器缓存的上一帧拷一份存盘。
+
+        控制器缓存的就是触发这次点击的那次截图（识别→点击之间不会重新截屏），
+        也就是「执行点击的前一帧」。开关关闭时这里只做一次布尔判断。
+        """
+        if action != "click":
+            return
+        debug = self._debug
+        if debug is None or not getattr(debug, "enabled", False):
+            return
+        controller = self._controller
+        if controller is None:
+            return
+        try:
+            frame = controller.cached_image
+            if frame is None or getattr(frame, "size", 0) == 0:
+                return
+            frame = frame.copy()
+        except Exception:
+            return
+        dumper = self._dumper
+        if dumper is None:
+            dumper = _ClickDumper(self.base_dir / "debug" / "clicks", self.tag)
+            self._dumper = dumper
+        dumper.submit(frame, self._current_node, param, self._log)
 
     def _ensure_toolkit(self):
         if self._toolkit_inited:
