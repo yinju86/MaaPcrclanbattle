@@ -588,12 +588,6 @@ class MainWindow(QWidget):
         clear_blocked_action = script_menu.addAction('清空屏蔽列表')
         clear_blocked_action.triggered.connect(self.on_clear_blocked)
 
-        # 脚本运行：连设备 + 跑脚本，原来是 MFAWPF 的活
-        run_menu = QMenu('脚本运行', self)
-        self.menu_bar.addMenu(run_menu)
-        run_action = run_menu.addAction('运行脚本…')
-        run_action.triggered.connect(self.open_runner)
-        
         help_menu = QMenu('帮助', self)
         self.menu_bar.addMenu(help_menu)
         
@@ -1663,27 +1657,6 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             msg.setText(f'打开README时发生错误：{str(e)}')
             msg.setIcon(QMessageBox.Warning)
             msg.exec_()
-
-    def open_runner(self):
-        """打开自带的执行面板。
-
-        以前这步是「生成脚本 → 打开 MFAWPF.exe → 在任务列表里选脚本」，现在
-        执行链路内置了，不再需要额外装一个 58MB 的 WPF 程序。
-        """
-        try:
-            from runner_ui import RunnerDialog
-        except Exception as exc:              # noqa: BLE001
-            msg = QMessageBox()
-            msg.setText(f'执行面板加载失败：{exc}')
-            msg.setIcon(QMessageBox.Warning)
-            msg.exec_()
-            return
-
-        dialog = RunnerDialog(Path.cwd(), self)
-        dialog.setAttribute(Qt.WA_DeleteOnClose, True)
-        dialog.show()
-        # 保住引用，否则窗口可能被 Python 回收掉
-        self._runner_dialog = dialog
 
     def show_script_manager(self):
         dialog = QDialog(self)
