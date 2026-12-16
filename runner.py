@@ -149,7 +149,6 @@ def load_tasks(base_dir=None):
     return tasks
 
 
-@contextmanager
 def strip_qt_env_for_children():
     """永久摘掉 PyInstaller 注入的 Qt 环境变量，避免 MaaFramework 等原生模块
     之后启动 MuMuManager.exe 时继承，导致 Qt 平台插件初始化弹窗。
@@ -181,6 +180,7 @@ def strip_qt_env_for_children():
         pass
 
 
+@contextmanager
 def _clean_qt_env_for_child():
     """临时清掉打包时 PyInstaller 注入的 Qt 环境变量。
 
