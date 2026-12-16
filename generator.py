@@ -2024,6 +2024,21 @@ if __name__ == '__main__':
 
     app = QApplication(sys.argv)
 
+    # PyInstaller 的 PyQt5 钩子把 QT_PLUGIN_PATH/QML2_IMPORT_PATH 指向 _internal，
+    # 并把 _internal 塞进 PATH；之后 MaaFramework 拉起系统 MuMuManager.exe 时会继承，
+    # 导致 "no Qt platform plugin could be initialized" 弹窗。这里先把本进程 Qt
+    # 的插件搜索路径固定下来，再永久摘掉这些环境变量（子进程不再受影响）。
+    try:
+        from PyQt5.QtCore import QCoreApplication
+        QCoreApplication.setLibraryPaths(list(QCoreApplication.libraryPaths()))
+    except Exception:
+        pass
+    try:
+        import runner as _runner_mod
+        _runner_mod.strip_qt_env_for_children()
+    except Exception:
+        pass
+
     # 主界面是「执行台」：多开并行跑轴。轴生成/分享码那句低频繁操作
     # 收进按钮，点开才是原来的 MainWindow。
     from cockpit_ui import CockpitWindow

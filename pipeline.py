@@ -184,11 +184,33 @@ def register_task(stepname):
     return True
 
 
+def _normalize_focus(nodes):
+    """把旧的 ``focus: true`` + ``focus_tip`` 转成 MaaFramework 的 focus 协议。
+
+    MaaFramework 的 node.focus 是事件表（如 ``Node.Recognition.Succeeded``），
+    不识别 focus_tip；不转换的话节点提示会被框架直接丢掉。
+    """
+    for node in nodes.values():
+        if not isinstance(node, dict) or "focus_tip" not in node:
+            continue
+        tip = node.pop("focus_tip")
+        if isinstance(tip, (list, tuple)):
+            text = " / ".join(str(x).strip() for x in tip if str(x).strip())
+        else:
+            text = str(tip).strip()
+        if node.get("focus") is True or "focus" not in node:
+            if text:
+                node["focus"] = {"Node.Recognition.Succeeded": text}
+            else:
+                node.pop("focus", None)
+
+
 def _save_and_register(stepname, nodes):
     """写 resource/pipeline/{stepname}.json，并向 interface.json 注册同名 task。
 
     返回写出的文件路径（命令行接口用它回报结果）。
     """
+    _normalize_focus(nodes)
     os.makedirs('resource/pipeline', exist_ok=True)
     script_path = Path(f'resource/pipeline/{stepname}.json')
     with open(script_path, 'w', encoding='utf-8') as json_file:

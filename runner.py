@@ -15,10 +15,13 @@
 """
 
 import json
+import os
 import queue
 import re
+import sys
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 # 连接设备一般一两秒，给足余量防止模拟器启动慢
@@ -146,24 +149,159 @@ def load_tasks(base_dir=None):
     return tasks
 
 
-def _focus_text(focus):
+@contextmanager
+def strip_qt_env_for_children():
+    """永久摘掉 PyInstaller 注入的 Qt 环境变量，避免 MaaFramework 等原生模块
+    之后启动 MuMuManager.exe 时继承，导致 Qt 平台插件初始化弹窗。
+
+    调用时机：GUI 创建完 QApplication 并固定了 Qt 自身的 libraryPaths 之后，
+    或 CLI 启动时（CLI 不需要 Qt）。本函数是幂等的。
+    """
+    for key in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH",
+                "QT_QPA_PLATFORM_PLUGIN_PATH"):
+        os.environ.pop(key, None)
+    meipass = getattr(sys, "_MEIPASS", None)
+    if not meipass:
+        return
+    try:
+        meipass_norm = os.path.normcase(os.path.normpath(meipass))
+        current = os.environ.get("PATH", "")
+        parts = current.split(os.pathsep) if current else []
+        cleaned = []
+        for part in parts:
+            if not part:
+                continue
+            norm = os.path.normcase(os.path.normpath(part))
+            if norm == meipass_norm or norm.startswith(meipass_norm + os.sep):
+                continue
+            cleaned.append(part)
+        if len(cleaned) != len(parts):
+            os.environ["PATH"] = os.pathsep.join(cleaned)
+    except Exception:
+        pass
+
+
+def _clean_qt_env_for_child():
+    """临时清掉打包时 PyInstaller 注入的 Qt 环境变量。
+
+    PyInstaller 的 PyQt5 runtime hook 会把 QT_PLUGIN_PATH / QML2_IMPORT_PATH 指向
+    打包目录里的 Qt 插件，并把自己的 _internal 塞到 PATH 最前面。
+    MaaToolkit 扫描设备时会自动调用系统里装的 MuMuManager.exe（Qt 应用），
+    子进程继承这些变量后会去加载我们的 Qt 插件，导致 MuMuManager 报
+    "no Qt platform plugin could be initialized"。这里只在扫描期间摘掉，
+    扫描完立刻恢复，本进程自己的 Qt 不受影响。
+    """
+    saved = {}
+    for key in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH",
+                "QT_QPA_PLATFORM_PLUGIN_PATH"):
+        if key in os.environ:
+            saved[key] = os.environ.pop(key)
+
+    saved_path = None
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        try:
+            meipass_norm = os.path.normcase(os.path.normpath(meipass))
+            current = os.environ.get("PATH", "")
+            parts = current.split(os.pathsep) if current else []
+            cleaned = []
+            for part in parts:
+                if not part:
+                    continue
+                norm = os.path.normcase(os.path.normpath(part))
+                if norm == meipass_norm or norm.startswith(meipass_norm + os.sep):
+                    continue
+                cleaned.append(part)
+            if len(cleaned) != len(parts):
+                saved_path = current
+                os.environ["PATH"] = os.pathsep.join(cleaned)
+        except Exception:
+            pass
+
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            os.environ[key] = value
+        if saved_path is not None:
+            os.environ["PATH"] = saved_path
+
+
+def _focus_value_text(value):
+    """把 focus 里的单条内容转成一行文字（支持字符串/列表/content 对象）。"""
+    if value is None or isinstance(value, bool):
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        parts = [_focus_value_text(item) for item in value]
+        return " / ".join(part for part in parts if part)
+    if isinstance(value, dict):
+        if "content" in value:
+            return _focus_value_text(value.get("content"))
+        for key in ("start", "end"):
+            if key in value:
+                text = _focus_value_text(value.get(key))
+                if text:
+                    return text
+    return ""
+
+
+def _focus_text(focus, event=None):
     """把节点 focus 压成一行提示。
 
-    MaaFramework 里 focus 一般是 {"start": "...", "end": "..."}，
-    优先用开头那句（正是执行前想看到的东西）。
+    MaaFramework 的 focus 是事件表：{"Node.Recognition.Succeeded": "提示", ...}，
+    每条消息的值可以是字符串，也可以是带 content / display 的对象；旧脚本里
+    还可能是 {"start": ..., "end": ...}。兼容这些写法。
     """
-    if not focus:
+    if not focus or isinstance(focus, bool):
         return ""
-    if isinstance(focus, dict):
-        for key in ("start", "end"):
-            value = focus.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-        return ""
+    if isinstance(focus, str):
+        return focus.strip()
     if isinstance(focus, (list, tuple)):
-        parts = [str(x).strip() for x in focus if str(x).strip()]
-        return " / ".join(parts)
-    return str(focus).strip()
+        return _focus_value_text(focus)
+    if isinstance(focus, dict):
+        if event and event in focus:
+            return _focus_value_text(focus[event])
+        for key in ("start", "end"):
+            if key in focus:
+                text = _focus_value_text(focus[key])
+                if text:
+                    return text
+        if "content" in focus:
+            return _focus_value_text(focus)
+    return ""
+
+
+def _load_legacy_focus_tips(resource_dir):
+    """读取旧脚本里的 focus:true + focus_tip（MaaFramework 会丢弃 focus_tip）。
+
+    MaaFramework 解析 pipeline 时不认识 focus_tip，旧脚本的提示文字不会进入
+    node_data / 通知；这里直接从磁盘上的 JSON 抽出节点名 -> 提示的映射，
+    让所有既有脚本不用重新生成也能显示提示。
+    """
+    tips = {}
+    pipeline_dir = Path(resource_dir) / "pipeline"
+    if not pipeline_dir.is_dir():
+        return tips
+    try:
+        files = sorted(pipeline_dir.rglob("*.json"))
+    except OSError:
+        return tips
+    for fp in files:
+        try:
+            data = json.loads(fp.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for name, node in data.items():
+            if not isinstance(node, dict) or "focus_tip" not in node:
+                continue
+            text = _focus_value_text(node.get("focus_tip"))
+            if text:
+                tips[name] = text
+    return tips
 
 
 class Runner:
@@ -189,6 +327,8 @@ class Runner:
         # 存点击前帧时用作文件名前缀，区分多开时的设备
         self.tag = re.sub(r'[\\/:*?"<>|\s]+', "_", str(tag or "")) or "device"
         self._current_node = ""
+        self._legacy_focus_tips = {}
+        self._last_focus_text = ""
         self._dumper = None
 
         self._notification = None
@@ -263,6 +403,7 @@ class Runner:
             def on_tasker_task(self, noti_type, detail):
                 entry = getattr(detail, "entry", "")
                 if noti_type == NotificationType.Starting:
+                    owner._last_focus_text = ""
                     log(f"开始执行：{entry}")
                     self._progress("task", entry, "start")
                 elif noti_type == NotificationType.Succeeded:
@@ -272,6 +413,13 @@ class Runner:
                     log(f"执行失败：{entry}（画面没对上，或设备中途断开）")
                     self._progress("task", entry, "failed")
 
+            def _focus(self, name, text):
+                text = (text or "").strip()
+                if text and text != owner._last_focus_text:
+                    log(f"提示：{text}")
+                    owner._last_focus_text = text
+                self._progress("node", name, text)
+
             def on_node_recognition(self, noti_type, detail):
                 # 每识别命中一个节点就报一次，界面上就是「实时进度」
                 if noti_type != NotificationType.Succeeded:
@@ -279,15 +427,22 @@ class Runner:
                 name = getattr(detail, "name", "")
                 if name:
                     owner._current_node = name
-                self._progress(
-                    "node",
-                    name,
-                    _focus_text(getattr(detail, "focus", None)),
-                )
+                text = _focus_text(getattr(detail, "focus", None),
+                                   "Node.Recognition.Succeeded")
+                if not text and name:
+                    text = owner._legacy_focus_tips.get(name, "")
+                self._focus(name, text)
 
             def on_node_action(self, noti_type, detail):
-                if noti_type == NotificationType.Starting:
-                    owner._current_node = getattr(detail, "name", "") or owner._current_node
+                if noti_type != NotificationType.Starting:
+                    return
+                name = getattr(detail, "name", "") or owner._current_node
+                if name:
+                    owner._current_node = name
+                text = _focus_text(getattr(detail, "focus", None),
+                                   "Node.Action.Starting")
+                if text:
+                    self._focus(name, text)
 
             def on_controller_action(self, noti_type, detail):
                 action = getattr(detail, "action", "")
@@ -355,15 +510,21 @@ class Runner:
         from maa.toolkit import Toolkit
 
         try:
-            found = Toolkit.find_adb_devices()
+            with _clean_qt_env_for_child():
+                found = Toolkit.find_adb_devices()
         except Exception as exc:
             raise RunnerError(f"扫描设备失败：{exc}") from exc
 
         devices = []
+        seen = set()
         for item in found:
+            address = str(item.address or "")
+            if address in seen:
+                continue
+            seen.add(address)
             devices.append({
                 "name": item.name,
-                "address": item.address,
+                "address": address,
                 "adb_path": str(item.adb_path),
                 "screencap_methods": item.screencap_methods,
                 "input_methods": item.input_methods,
@@ -415,6 +576,7 @@ class Runner:
         if not job.succeeded:
             raise RunnerError("加载 resource 失败：检查 resource/pipeline 下的脚本是否完整。")
         self._resource = resource
+        self._legacy_focus_tips = _load_legacy_focus_tips(path)
 
     # ------------------------------------------------------------ 执行
     def run(self, entry, timeout=TASK_TIMEOUT):

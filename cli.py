@@ -533,6 +533,11 @@ def build_parser():
 def main(argv):
     _ensure_console()
     _setup_stdout()
+    try:
+        import runner as _runner_mod
+        _runner_mod.strip_qt_env_for_children()
+    except Exception:
+        pass
 
     parser = build_parser()
     args = parser.parse_args(argv)
