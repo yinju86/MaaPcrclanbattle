@@ -45,10 +45,10 @@ class _Worker(QThread):
         self._closing = False
 
     # ---------------------------------------------------------- 外部接口
-    def enqueue(self, name, entry, request=None):
+    def enqueue(self, name, entry, request=None, pipeline_override=None):
         if self._closing:
             return
-        self._queue.put((name, entry, request))
+        self._queue.put((name, entry, request, pipeline_override))
 
     def stop_current(self):
         target = self._runner
@@ -107,7 +107,7 @@ class _Worker(QThread):
             item = self._queue.get()
             if item is None:
                 break
-            name, entry, request = item
+            name, entry, request, pipeline_override = item
 
             if isinstance(entry, atl.AtlAxis):
                 self.task.emit(name)
@@ -131,7 +131,8 @@ class _Worker(QThread):
             self.state.emit(STATE_RUNNING)
             ok = False
             try:
-                ok = self._runner.run(entry, name=name)
+                ok = self._runner.run(
+                    entry, name=name, pipeline_override=pipeline_override)
             except runner.RunnerError as exc:
                 self.log.emit(str(exc))
             self.task.emit("")
@@ -187,7 +188,7 @@ class DeviceSession(QObject):
         return worker.runner if worker is not None else None
 
     # ------------------------------------------------------------ 派发
-    def dispatch(self, name, entry, request=None):
+    def dispatch(self, name, entry, request=None, pipeline_override=None):
         """直接派发一条轴；这台设备正在连接/运行则拒绝（不排队）。"""
         if self.busy or self.current or self._dispatch_pending:
             return False
@@ -203,7 +204,7 @@ class DeviceSession(QObject):
             self._worker.task_done.connect(self._on_task_done)
             self._worker.finished.connect(self._on_thread_finished)
             self._worker.start()
-        self._worker.enqueue(name, entry, request)
+        self._worker.enqueue(name, entry, request, pipeline_override)
         return True
 
     def stop(self):

@@ -43,7 +43,7 @@ jobs:
           is_preview=${{ github.ref == 'refs/heads/perf/optimize-packaging' }}
           tag=$(git describe --tags --match "v*" ${{ github.ref }} || true)
           if $is_preview; then
-            tag="v5.0.1-preview"
+            tag="v5.0.2-preview"
             is_release=true
           elif [[ $tag != v* ]]; then
             tag=$(curl -sX GET "https://api.github.com/repos/${{ github.repository }}/releases/latest" --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}' | awk '/tag_name/{print $4}' FS='["]')
@@ -61,7 +61,7 @@ jobs:
           release_name=$tag
           if $is_preview; then
             prerelease=true
-            release_name="v5.0.1 前瞻版"
+            release_name="v5.0.2 前瞻版"
           elif [[ $tag == *-* ]]; then
             prerelease=true
           fi

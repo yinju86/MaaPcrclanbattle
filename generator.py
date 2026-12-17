@@ -1371,8 +1371,42 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
 
         dialog.exec_()
 
+    def _remaining_value(self):
+        text = self.remaining_time_input.text()
+        if not str(text).strip():
+            return pipeline.DEFAULT_REMAINING
+        return pipeline.normalize_remaining(text)
+
+    def _set_table_raw(self):
+        """从表格读未平移的原始 SET 行与延时表。"""
+        content = []
+        td = {}
+        for row in range(self.table.rowCount()):
+            time_item = self.table.item(row, 0)
+            time = time_item.text().replace("初始状态", "124")
+            time_value = int(time)
+            if 1 <= time_value <= 59:
+                time_code = f"{time_value:03d}"
+            elif 100 <= time_value <= 130:
+                time_code = str(time_value)
+            else:
+                raise ValueError(f"第 {row + 1} 行时间 {time} 超出范围（001-059 / 100-130）")
+            time_point = self.table.cellWidget(row, 1).currentText()
+            if time_point == "卡帧":
+                time_point = '6'
+            value = float(self.table.item(row, 4).text())
+            if value != 0:
+                td[row] = value
+            status = []
+            status_layout = self.table.cellWidget(row, 2)
+            for checkbox in status_layout.findChildren(QCheckBox):
+                status.append(checkbox.isChecked())
+            content.append((time_code, time_point, status))
+        return content, td
+
     def output_content(self):
         if self.is_text_mode:
+            self._last_set_raw = None
             text = self.text_edit.toPlainText()
             namelist = self.char_input.text()
             if not namelist.strip():
@@ -1385,69 +1419,38 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             text = self.process_text(text, namelist)
             return text,namelist
         else:
-            content = []
-            td = {}
-            
-            # 读取输入框的值并计算差值
-            remaining_time = int(self.remaining_time_input.text())
-            time_difference = 130 - remaining_time
-            if time_difference>30:
-                time_difference=time_difference-40
-
-            for row in range(self.table.rowCount()):
-                time_item = self.table.item(row, 0)
-                time = time_item.text().replace("初始状态", "124")
-                
-                # 将时间值转换为秒数
-                time_value = int(time)
-                if 1 <= time_value <= 59:
-                    time_in_seconds = time_value
-                elif 100 <= time_value <= 130:
-                    time_in_seconds = (time_value - 100) + 60
-                
-                # 减去差值
-                adjusted_time_in_seconds = time_in_seconds - time_difference
-                
-                # 如果调整后的时间小于1秒，则跳过该行
-                if adjusted_time_in_seconds < 1:
-                    continue
-                
-                # 将秒数转换回时间格式
-                if adjusted_time_in_seconds <= 59:
-                    adjusted_time = f"{adjusted_time_in_seconds:03}"
-                else:
-                    adjusted_time = str(adjusted_time_in_seconds + 40)
-                time_point = self.table.cellWidget(row, 1).currentText()
-                if time_point == "卡帧":
-                    time_point = '6'
-                value = float(self.table.item(row, 4).text())
-                if value != 0:
-                    td[row] = value  # 行号从1开始，值为非零的内容
-                status = []
-                status_layout = self.table.cellWidget(row, 2)
-                for checkbox in status_layout.findChildren(QCheckBox):
-                    status.append(checkbox.isChecked())
-                content.append((adjusted_time, time_point, status))
-            
+            raw_rows, raw_td = self._set_table_raw()
+            remaining = self._remaining_value()
+            content, td = pipeline.shift_set_content(raw_rows, raw_td, remaining)
+            self._last_set_raw = (raw_rows, raw_td, remaining)
             return content, td
     
-    def usecontent(self,content,td={}):
+    def usecontent(self,content,td={},meta=None):
         if self.is_text_mode:
             stepname = self.input_box.text()
             # output_content() 返回 (处理后的指令串, 5个角色名列表)
             stepfile, namelist = self.output_content()
+            remaining = self._remaining_value()
+            shifted_stepfile = pipeline.shift_ub_inst(stepfile, remaining)
+            ub_meta = pipeline.make_ub_meta(
+                stepfile, namelist, remaining, speed=self.speed)
             if int(self.offsetX):
                 stepname=f"{self.offsetX}{stepname}"
             # 分享码第三段存空格分隔的原始角色名串，供 # 格式解析
             self.autosave(f"{stepname}#{stepfile}#{' '.join(namelist)}")
             # 生成脚本要用列表，传字符串会让 namelist[n-1] 退化成单个字符
-            pipeline.generate_single_ub_pipeline(stepname, stepfile=stepfile, namelist=namelist, speed=self.speed)
+            pipeline.generate_single_ub_pipeline(
+                stepname, stepfile=shifted_stepfile, namelist=namelist,
+                speed=self.speed, meta=ub_meta)
             msg = QMessageBox()
             msg.setText('已生成单次UB脚本')
             msg.setIcon(QMessageBox.Information)
             msg.exec_()
             return
         
+        if meta is None:
+            meta = pipeline.make_set_meta(
+                content, td, pipeline.DEFAULT_REMAINING)
         output_text = build_set_steps(content, td)
         input_text = self.input_box.text()
         stepname=input_text if input_text.strip() else f"{random.randint(100,999)}"
@@ -1455,16 +1458,20 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             stepname=f"{self.offsetX}{stepname}"
         code=sharecode.to_share(content,td)
         self.autosave(f"{stepname}:{code}")
-        pipeline.generate_set_pipeline(stepname=stepname, stepfile=output_text)
+        pipeline.generate_set_pipeline(
+            stepname=stepname, stepfile=output_text, meta=meta)
         msg = QMessageBox()
         msg.setText(f'已生成脚本 "{stepname}"')
         msg.setIcon(QMessageBox.Information)
         msg.exec_()
     def genbymanual(self):
         try:
-
             c,t=self.output_content()
-            self.usecontent(c,t)
+            meta = None
+            if not self.is_text_mode and getattr(self, '_last_set_raw', None):
+                raw_rows, raw_td, remaining = self._last_set_raw
+                meta = pipeline.make_set_meta(raw_rows, raw_td, remaining)
+            self.usecontent(c,t, meta=meta)
 
 
 

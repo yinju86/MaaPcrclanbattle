@@ -22,8 +22,8 @@ dll_guard.preload_msvcp()   # 先于 PyQt5：见 dll_guard 的说明
 
 from PyQt5.QtCore import (QEvent, QPoint, QRect, QSize, Qt, QThread, QTimer,
                           QUrl, pyqtSignal)
-from PyQt5.QtGui import (QColor, QDesktopServices, QFontMetrics, QImage, QPixmap,
-                         QTextCharFormat, QTextCursor)
+from PyQt5.QtGui import (QColor, QDesktopServices, QFontMetrics, QImage, QIntValidator,
+                         QPixmap, QTextCharFormat, QTextCursor)
 from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox,
                              QFrame, QHBoxLayout, QInputDialog, QLabel, QLayout,
                              QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
@@ -32,6 +32,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboB
                              QWidget)
 
 import atl
+import pipeline
 import runner
 import session as session_mod
 
@@ -1056,6 +1057,28 @@ class CockpitWindow(QWidget):
         self.dispatch_button.setCursor(Qt.PointingHandCursor)
         self.dispatch_button.setEnabled(False)
         self.dispatch_button.clicked.connect(self.dispatch_selected)
+
+        remaining_row = QHBoxLayout()
+        remaining_row.setContentsMargins(0, 0, 0, 0)
+        remaining_row.setSpacing(6)
+        self.remaining_check = QCheckBox("余刀")
+        self.remaining_check.setToolTip(
+            "勾选后按所填秒数派发：原生轴（开关SET / 单UB）整体平移时间点，"
+            "ATL 轴作为战斗秒数传入；90 秒 = 完整 1:30 轴，非 90 秒派发前会二次确认")
+        self.remaining_input = QLineEdit("90")
+        self.remaining_input.setFixedWidth(46)
+        self.remaining_input.setAlignment(Qt.AlignCenter)
+        self.remaining_input.setValidator(QIntValidator(21, 90))
+        self.remaining_input.setEnabled(False)
+        self.remaining_input.setToolTip("余刀剩余时间（秒），范围 21~90")
+        self.remaining_check.toggled.connect(self.remaining_input.setEnabled)
+        remaining_unit = QLabel("秒")
+        remaining_unit.setObjectName("sectionHint")
+        remaining_row.addWidget(self.remaining_check)
+        remaining_row.addWidget(self.remaining_input)
+        remaining_row.addWidget(remaining_unit)
+        remaining_row.addStretch(1)
+        bar_layout.addLayout(remaining_row)
         bar_layout.addWidget(self.dispatch_hint)
         bar_layout.addWidget(self.dispatch_button)
         layout.addWidget(bar)
@@ -1668,9 +1691,37 @@ class CockpitWindow(QWidget):
             self.append_log(sess, f"设备正在运行中，未排队：{name}")
             self._set_status(f"{sess.name} 正在运行，等当前轴结束再派发", "running")
             return
+        remaining_seconds = None
+        remaining_label = ""
+        if self.remaining_check.isChecked():
+            text = self.remaining_input.text().strip()
+            if not text.isdigit() or not 21 <= int(text) <= 90:
+                QMessageBox.warning(
+                    self, "余刀剩余时间",
+                    "余刀剩余时间请填写 21~90 之间的秒数（90 = 完整 1:30）")
+                return
+            remaining_seconds = int(text)
+            if remaining_seconds != 90:
+                reply = QMessageBox.question(
+                    self, "确认余刀剩余时间",
+                    f"当前余刀剩余时间为 {remaining_seconds} 秒（不是 90 秒）。\n"
+                    f"将按该时间处理后再派发，确定继续吗？",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No)
+                if reply != QMessageBox.Yes:
+                    return
+            remaining_label = f"余刀剩余时间 {remaining_seconds} 秒"
+
         if isinstance(entry, atl.AtlAxis):
+            def _atl_overrides():
+                overrides = dict(sess.atl_overrides)
+                if remaining_seconds is not None:
+                    overrides["total_seconds"] = 90
+                    overrides["current_seconds"] = remaining_seconds
+                return overrides
+
             try:
-                request = atl.prepare_run(entry, sess.device, sess.atl_overrides)
+                request = atl.prepare_run(entry, sess.device, _atl_overrides())
             except atl.AtlNeedPid:
                 preset = ""
                 if sess.atl_overrides.get("pid") is not None:
@@ -1688,7 +1739,7 @@ class CockpitWindow(QWidget):
                     return
                 sess.atl_overrides["pid"] = int(value) if value else None
                 try:
-                    request = atl.prepare_run(entry, sess.device, sess.atl_overrides)
+                    request = atl.prepare_run(entry, sess.device, _atl_overrides())
                 except atl.AtlError as exc:
                     self.append_log(sess, f"ATL 轴无法启动：{exc}")
                     self._set_status("ATL 轴无法启动", "error")
@@ -1699,13 +1750,37 @@ class CockpitWindow(QWidget):
                 return
             started = sess.dispatch(name, entry, request=request)
         else:
-            started = sess.dispatch(name, entry)
+            pipeline_override = None
+            kind = _maa_axis_kind(self.base_dir, entry)
+            if kind in ("set", "ub"):
+                try:
+                    if remaining_seconds is not None:
+                        target = pipeline.normalize_remaining(str(remaining_seconds))
+                    else:
+                        target = pipeline.remaining_default(
+                            self.base_dir, name, entry)
+                    pipeline_override = pipeline.runtime_override(
+                        self.base_dir, name, entry, target)
+                except ValueError as exc:
+                    QMessageBox.warning(self, "余刀剩余时间", str(exc))
+                    return
+                except Exception as exc:              # noqa: BLE001
+                    self.append_log(sess, f"应用余刀剩余时间失败：{exc}")
+                    self._set_status("应用余刀剩余时间失败", "error")
+                    return
+            started = sess.dispatch(name, entry, pipeline_override=pipeline_override)
         if not started:
             self.append_log(sess, f"设备正在运行中，未排队：{name}")
             self._set_status(f"{sess.name} 正在运行，等当前轴结束再派发", "running")
             return
         self._set_detail_tab(0)
-        self.append_log(sess, f"已派发：{name}" + ("（ATL）" if isinstance(entry, atl.AtlAxis) else ""))
+        suffix_parts = []
+        if isinstance(entry, atl.AtlAxis):
+            suffix_parts.append("ATL")
+        if remaining_label:
+            suffix_parts.append(remaining_label)
+        suffix = f"（{'，'.join(suffix_parts)}）" if suffix_parts else ""
+        self.append_log(sess, f"已派发：{name}{suffix}")
 
     def _on_debug_mode_toggled(self, checked):
         self.debug_options.enabled = bool(checked)

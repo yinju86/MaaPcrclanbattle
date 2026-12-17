@@ -446,6 +446,15 @@ def _cmd_run(args):
     if entry is None:
         raise CliError(f"没有找到脚本「{args.task}」。不带 --task 可以列出全部。")
 
+    override = None
+    remaining = getattr(args, "remaining", None)
+    if remaining:
+        try:
+            override = pipeline.runtime_override(
+                target, task_name, entry, remaining)
+        except Exception as exc:                      # noqa: BLE001
+            raise CliError(f"应用余刀剩余时间失败：{exc}") from None
+
     try:
         r = runner.Runner(target, log=_emit)
         devices = r.list_devices()
@@ -459,7 +468,8 @@ def _cmd_run(args):
         r.connect(device)
         r.load_resource()
         _emit(f"开始执行：{entry}")
-        ok = r.run(entry, timeout=args.timeout, name=task_name)
+        ok = r.run(entry, timeout=args.timeout, name=task_name,
+                   pipeline_override=override)
     except runner.RunnerError as exc:
         raise CliError(str(exc)) from None
 
@@ -527,6 +537,9 @@ def build_parser():
     p.add_argument("--out", metavar="DIR", help="脚本所在目录（默认程序所在目录）")
     p.add_argument("--timeout", type=int, default=0,
                    help="执行超时秒数，0 表示不限")
+    p.add_argument("--remaining", metavar="VALUE",
+                   help="原生轴派发时的余刀剩余时间（如 130=1:30、110=1:10、56=0:56；"
+                        "不填则不修改）")
 
     sub.add_parser("version", parents=[_COMMON], help="打印版本号")
     return parser

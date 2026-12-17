@@ -11,9 +11,197 @@
 注：坐标 / 延时 / 阈值等数值均沿用原实现中的字面值，未做提取或改名。
 """
 
+import copy
 import json
 import os
+import re
 from pathlib import Path
+
+
+# ================================================================ 余刀剩余时间
+# 原生轴（开关SET / 单次UB）的「余刀剩余时间」默认 130，即 1:30 完整轴。
+# 补刀时填 21~130（也可以是 1:10 / 0:56 这种 M:SS 写法），工具会把轴上的
+# 时间点整体平移对齐：剩余时间越短，时间点越早。
+#
+# 生成脚本时把原始完整轴写进 interface.json 对应 task 的 axis_meta 字段；
+# 派发时按输入值重建一份节点覆盖（MaaFramework Resource.override_pipeline），
+# 这样同一份脚本不用重新生成就能按不同剩余时间跑。
+DEFAULT_REMAINING = 130
+_META_KEY = "axis_meta"
+
+
+def normalize_remaining(value):
+    """把用户输入规范成 21~130 的数字码（130=1:30、110=1:10、56=0:56）。
+
+    兼容直接填数字、填 1:10 这种 M:SS；非法输入抛 ValueError。
+    """
+    text = str(value).strip().replace("：", ":")
+    if not text:
+        raise ValueError("余刀剩余时间不能为空（默认 130）")
+    if ":" in text:
+        minute, _, second = text.partition(":")
+        if not minute.strip().isdigit() or not second.strip().isdigit():
+            raise ValueError(f"余刀剩余时间「{value}」无法识别（应为 21~130 或 M:SS）")
+        total = int(minute) * 60 + int(second)
+        code = total + 40 if total >= 60 else total
+    else:
+        if not text.isdigit():
+            raise ValueError(f"余刀剩余时间「{value}」无法识别（应为 21~130 或 M:SS）")
+        code = int(text)
+    if not 21 <= code <= 130:
+        raise ValueError("余刀剩余时间应在 21~130 之间（如 130=1:30，56=0:56）")
+    return code
+
+
+def remaining_to_seconds(value):
+    """数字码 -> 秒数：1xx 表示 1:xx，其余就是秒数本身。"""
+    code = int(value)
+    return code - 40 if code >= 100 else code
+
+
+def remaining_from_seconds(seconds):
+    """秒数 -> 数字码：>=60 秒写成 1xx（如 90 -> 130）。"""
+    seconds = int(seconds)
+    return seconds + 40 if seconds >= 60 else seconds
+
+
+def describe_remaining(value):
+    code = normalize_remaining(value)
+    seconds = remaining_to_seconds(code)
+    return f"{code}（{seconds // 60}:{seconds % 60:02d}）"
+
+
+def _time_to_code(value):
+    """三位时间码（124 / 058）或 M:SS -> 三位时间码。"""
+    text = str(value).strip().replace("：", ":")
+    if ":" in text:
+        minute, _, second = text.partition(":")
+        if not minute.strip().isdigit() or not second.strip().isdigit():
+            raise ValueError(f"时间「{value}」无法识别")
+        return _seconds_to_code(int(minute) * 60 + int(second))
+    if not text.isdigit():
+        raise ValueError(f"时间「{value}」无法识别")
+    return text.zfill(3)
+
+
+def _code_to_seconds(code):
+    number = int(str(code).strip())
+    return number - 40 if number >= 100 else number
+
+
+def _colon_to_seconds(text):
+    minute, _, second = str(text).strip().partition(":")
+    return int(minute) * 60 + int(second)
+
+
+def _seconds_to_code(seconds):
+    seconds = int(seconds)
+    if seconds <= 59:
+        return f"{seconds:03d}"
+    return str(seconds + 40)
+
+
+def _seconds_to_colon(seconds):
+    seconds = int(seconds)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def shift_set_content(rows, td, remaining, base_remaining=DEFAULT_REMAINING):
+    """按余刀剩余时间平移 SET 行，返回 (新行, 新延时表)。
+
+    rows: [(三位时间码, 时点, 6 位状态), ...]
+    td:   {原行号: 延时秒}，跳过行后键会重映射到新行号。
+    """
+    delta = (remaining_to_seconds(base_remaining)
+             - remaining_to_seconds(normalize_remaining(remaining)))
+    if delta == 0:
+        return list(rows), dict(td or {})
+    out_rows = []
+    out_td = {}
+    for index, row in enumerate(rows):
+        time_code = _time_to_code(row[0])
+        adjusted = _code_to_seconds(time_code) - delta
+        if adjusted < 1:
+            continue
+        if index in (td or {}):
+            out_td[len(out_rows)] = td[index]
+        out_rows.append((_seconds_to_code(adjusted), str(row[1]), list(row[2])))
+    return out_rows, out_td
+
+
+def shift_ub_inst(stepfile, remaining, base_remaining=DEFAULT_REMAINING):
+    """按余刀剩余时间平移单次UB指令串里的 s 倒计时，跳过平移后 <1 秒的等待。"""
+    delta = (remaining_to_seconds(base_remaining)
+             - remaining_to_seconds(normalize_remaining(remaining)))
+    if delta == 0:
+        return str(stepfile)
+    parts = []
+    for kind, value in parse_ub_steps(stepfile):
+        if kind == "click":
+            parts.append(str(value))
+        elif kind == "auto":
+            parts.append(f"a{value}")
+        elif kind == "delay":
+            parts.append(f"d{value}")
+        elif kind == "wait":
+            adjusted = _colon_to_seconds(value) - delta
+            if adjusted < 1:
+                continue
+            parts.append(f"s{adjusted // 60}{adjusted % 60:02d}")
+        elif kind == "frame":
+            parts.append("k")
+    return "".join(parts)
+
+
+def make_set_meta(rows, td, remaining):
+    """生成开关SET脚本时写进 interface.json 的原始轴信息。"""
+    items = []
+    for index, row in enumerate(rows):
+        delay = float((td or {}).get(index, 0.015))
+        items.append({
+            "time": _time_to_code(row[0]),
+            "tp": str(row[1]),
+            "state": [bool(bit) for bit in row[2]],
+            "delay": delay,
+        })
+    return {
+        "kind": "set",
+        "base_remaining": DEFAULT_REMAINING,
+        "generated_remaining": normalize_remaining(remaining),
+        "rows": items,
+    }
+
+
+def make_ub_meta(stepfile, namelist, remaining, speed=200):
+    """生成单次UB脚本时写进 interface.json 的原始轴信息。"""
+    return {
+        "kind": "ub",
+        "base_remaining": DEFAULT_REMAINING,
+        "generated_remaining": normalize_remaining(remaining),
+        "stepfile": str(stepfile),
+        "namelist": [str(name) for name in namelist],
+        "speed": int(speed),
+    }
+
+
+def _meta_from_set_steps(stepfile):
+    """没有显式 meta 时，从 build_set_steps 的输出还原原始 SET 行。"""
+    rows = []
+    current = [False] * 6
+    for time_text, time_point, diff, delay in stepfile:
+        current = [bool(bit) ^ bool(prev) for bit, prev in zip(diff, current)]
+        rows.append({
+            "time": _time_to_code(time_text),
+            "tp": str(time_point),
+            "state": list(current),
+            "delay": float(delay),
+        })
+    return {
+        "kind": "set",
+        "base_remaining": DEFAULT_REMAINING,
+        "generated_remaining": DEFAULT_REMAINING,
+        "rows": rows,
+    }
 
 
 def _split_offset(stepname):
@@ -163,8 +351,12 @@ def _finish_node(expected):
     }
 
 
-def register_task(stepname):
-    """把轴名登记进 interface.json 的 task 列表（幂等）。返回是否新写入。"""
+def register_task(stepname, meta=None):
+    """把轴名登记进 interface.json 的 task 列表（幂等）。返回是否新写入。
+
+    meta（余刀剩余时间的原始轴信息）写在 task 的 axis_meta 字段里，
+    已有同名 task 时也会顺手更新。
+    """
     try:
         with open('interface.json', 'r', encoding='utf-8') as json_file:
             interface_data = json.load(json_file)
@@ -172,13 +364,21 @@ def register_task(stepname):
         return False
 
     tasks = interface_data.setdefault('task', [])
-    if any(task.get('name') == stepname for task in tasks):
-        return False
+    for task in tasks:
+        if task.get('name') == stepname:
+            if meta is not None:
+                task[_META_KEY] = meta
+                with open('interface.json', 'w', encoding='utf-8') as json_file:
+                    json.dump(interface_data, json_file, indent=4, ensure_ascii=False)
+            return False
 
-    tasks.append({
+    entry = {
         "name": f"{stepname}",
         "entry": f"{stepname}entry",
-    })
+    }
+    if meta is not None:
+        entry[_META_KEY] = meta
+    tasks.append(entry)
     with open('interface.json', 'w', encoding='utf-8') as json_file:
         json.dump(interface_data, json_file, indent=4, ensure_ascii=False)
     return True
@@ -205,7 +405,7 @@ def _normalize_focus(nodes):
                 node.pop("focus", None)
 
 
-def _save_and_register(stepname, nodes):
+def _save_and_register(stepname, nodes, meta=None):
     """写 resource/pipeline/{stepname}.json，并向 interface.json 注册同名 task。
 
     返回写出的文件路径（命令行接口用它回报结果）。
@@ -216,7 +416,7 @@ def _save_and_register(stepname, nodes):
     with open(script_path, 'w', encoding='utf-8') as json_file:
         json.dump(nodes, json_file, indent=4, ensure_ascii=False)
 
-    register_task(stepname)
+    register_task(stepname, meta=meta)
 
     return script_path
 
@@ -264,11 +464,8 @@ def build_set_steps(content, td=None):
     return steps
 
 
-def generate_set_pipeline(stepname, stepfile):
-    """开关SET模式。
-
-    stepfile: [(时间, 号位, 状态差分, 延时秒), ...]
-    """
+def build_set_nodes(stepname, stepfile):
+    """按 SET 步骤构造节点字典（不落盘）。返回 (去掉偏移后的轴名, 节点字典)。"""
     stepname, ubflag = _split_offset(stepname)
     sss = restore_status(stepfile)
     total = len(stepfile)
@@ -384,7 +581,19 @@ def generate_set_pipeline(stepname, stepfile):
             }
 
     nodes[finish] = _finish_node(expected_time)
-    return _save_and_register(stepname, nodes)
+    return stepname, nodes
+
+
+def generate_set_pipeline(stepname, stepfile, meta=None):
+    """开关SET模式。
+
+    stepfile: [(时间, 号位, 状态差分, 延时秒), ...]
+    meta:     显式传入的原始轴信息（含余刀剩余时间）；不传则从 stepfile 还原。
+    """
+    stripped, nodes = build_set_nodes(stepname, stepfile)
+    if meta is None:
+        meta = _meta_from_set_steps(stepfile)
+    return _save_and_register(stripped, nodes, meta=meta)
 
 
 def parse_ub_steps(stepfile):
@@ -431,13 +640,8 @@ def parse_ub_steps(stepfile):
     return steps
 
 
-def generate_single_ub_pipeline(stepname, stepfile, namelist, speed=200):
-    """单次UB模式。
-
-    stepfile: 指令串，支持 数字(点击UB) / a+数字(开auto) / d+数字(延时)
-              / s+三位数(等倒计时) / k(卡帧)，反斜杠与斜杠会被忽略
-    namelist: 五个角色名，与位置顺序一一对应
-    """
+def build_single_ub_nodes(stepname, stepfile, namelist, speed=200):
+    """按单次UB指令构造节点字典（不落盘）。返回 (去掉偏移后的轴名, 节点字典)。"""
     stepname, ubflag = _split_offset(stepname)
 
     nodes = _entry_nodes(stepname, first_node=f"{stepname}0",
@@ -597,4 +801,289 @@ def generate_single_ub_pipeline(stepname, stepfile, namelist, speed=200):
                 "next": [f"{stepname}{j + 1}"],
             }
     nodes[f"{stepname}{j + 1}"] = _finish_node("0:01")
-    return _save_and_register(stepname, nodes)
+    return stepname, nodes
+
+
+def generate_single_ub_pipeline(stepname, stepfile, namelist, speed=200, meta=None):
+    """单次UB模式。
+
+    stepfile: 指令串，支持 数字(点击UB) / a+数字(开auto) / d+数字(延时)
+              / s+三位数(等倒计时) / k(卡帧)，反斜杠与斜杠会被忽略
+    namelist: 五个角色名，与位置顺序一一对应
+    meta:     显式传入的原始轴信息（含余刀剩余时间）；不传则按默认 130 记录。
+    """
+    stripped, nodes = build_single_ub_nodes(stepname, stepfile, namelist, speed)
+    if meta is None:
+        meta = make_ub_meta(stepfile, namelist, DEFAULT_REMAINING, speed=speed)
+    return _save_and_register(stripped, nodes, meta=meta)
+
+
+# ================================================================ 派发时余刀支持
+def _stepname_for_entry(entry, fallback=""):
+    text = str(entry or "").strip()
+    if text.endswith("entry") and len(text) > 5:
+        return text[:-5]
+    return str(fallback or text)
+
+
+def _read_interface(base_dir):
+    path = Path(base_dir) / "interface.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:                                  # noqa: BLE001
+        return None
+
+
+def _task_meta(base_dir, task_name=None, entry=None):
+    data = _read_interface(base_dir)
+    if not isinstance(data, dict):
+        return None
+    tasks = data.get("task") or []
+    by_entry = None
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        meta = task.get(_META_KEY)
+        if task_name and task.get("name") == task_name and isinstance(meta, dict):
+            return meta
+        if entry and task.get("entry") == entry and isinstance(meta, dict):
+            by_entry = meta
+    return by_entry
+
+
+def _pipeline_data(base_dir, stepname):
+    path = Path(base_dir) / "resource" / "pipeline" / f"{stepname}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"脚本内容不是对象：{path}")
+    return data
+
+
+def _detect_kind(stepname, data):
+    keys = list(data.keys())
+    if f"{stepname}tc_0" in data or any(k.startswith(stepname + "tc_") for k in keys):
+        return "set"
+    if f"{stepname}p" in data:
+        return "set"
+    if f"{stepname}0" in data or f"{stepname}0done" in data:
+        return "ub"
+    if any(k.startswith(stepname) and k[len(stepname):].isdigit() for k in keys):
+        return "ub"
+    return ""
+
+
+def _node_focus_text(node):
+    value = node.get("focus_tip")
+    if value is None:
+        focus = node.get("focus")
+        if isinstance(focus, dict):
+            value = focus.get("Node.Recognition.Succeeded")
+            if value is None:
+                for item in focus.values():
+                    value = item
+                    break
+        elif isinstance(focus, str):
+            value = focus
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple)):
+        return " / ".join(str(x) for x in value if isinstance(x, str))
+    return ""
+
+
+def _replace_in_value(value, old, new):
+    if isinstance(value, str):
+        return value.replace(old, new)
+    if isinstance(value, list):
+        return [_replace_in_value(item, old, new) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_replace_in_value(item, old, new) for item in value)
+    if isinstance(value, dict):
+        return {key: _replace_in_value(item, old, new) for key, item in value.items()}
+    return value
+
+
+def _replace_focus_time(node, old, new):
+    if "focus_tip" in node:
+        node["focus_tip"] = _replace_in_value(node["focus_tip"], old, new)
+    if "focus" in node:
+        node["focus"] = _replace_in_value(node["focus"], old, new)
+
+
+def _meta_from_set_nodes(stepname, data):
+    """从旧版（无 axis_meta）SET 脚本还原原始行。
+
+    时间取 tc_i 的 expected；时点取提示文字「等待 N 号位ub / 卡帧」；
+    每行状态由各 c1~c6 节点的 enabled 开关逐行累计异或还原成绝对值。
+    """
+    prefix = stepname + "tc_"
+    indices = sorted(
+        int(key[len(prefix):]) for key in data
+        if key.startswith(prefix) and key[len(prefix):].isdigit())
+    if not indices:
+        raise ValueError("脚本里找不到 SET 时间节点，无法还原轴")
+    prev = [False] * 6
+    rows = []
+    for index in indices:
+        node = data.get(f"{stepname}tc_{index}") or {}
+        expected = node.get("expected") or []
+        if not expected:
+            continue
+        time_code = _time_to_code(expected[0])
+        text = _node_focus_text(node)
+        if "卡帧" in text:
+            tp = "6"
+        else:
+            match = re.search(r"等待\s*(\d+)\s*号位", text)
+            tp = match.group(1) if match else "0"
+        flags = []
+        for slot in range(1, 7):
+            click = data.get(f"{stepname}c{slot}_{index}") or {}
+            flags.append(bool(click.get("enabled", True)))
+        state = [bool(prev[k]) ^ flags[k] for k in range(6)]
+        prev = state
+        delay = float(node.get("post_delay", 15.0) or 15.0) / 1000.0
+        rows.append({
+            "time": time_code,
+            "tp": tp,
+            "state": state,
+            "delay": delay,
+        })
+    if not rows:
+        raise ValueError("SET 脚本里没有可用的时间行")
+    # 第一行由「初始状态」固定写成 124（即 1:24 起手）。若脚本生成时已经被
+    # 按某个剩余时间平移过，则第一行会比 1:24 小，可由它反推生成时的基准。
+    first_seconds = _code_to_seconds(rows[0]["time"])
+    base_remaining = DEFAULT_REMAINING
+    inferred_seconds = first_seconds + 6      # 124 -> 84 秒，对应基准 90 秒
+    if 21 <= inferred_seconds <= 99:
+        candidate = remaining_from_seconds(inferred_seconds)
+        if 21 <= candidate <= 130:
+            base_remaining = candidate
+    return {
+        "kind": "set",
+        "base_remaining": base_remaining,
+        "generated_remaining": base_remaining,
+        "rows": rows,
+    }
+
+
+def _patch_ub_nodes(stepname, data, remaining, base_remaining=DEFAULT_REMAINING):
+    """旧版（无 axis_meta）单次UB：直接平移等待节点并跳过平移后 <1 秒的等待。"""
+    delta = (remaining_to_seconds(base_remaining)
+             - remaining_to_seconds(normalize_remaining(remaining)))
+    if delta == 0:
+        return data
+    main_re = re.compile(r"^" + re.escape(stepname) + r"\d+$")
+    keys = [key for key in data if main_re.match(key)]
+    keys.sort(key=lambda key: int(key[len(stepname):]))
+    for key in keys:
+        node = data.get(key)
+        if not isinstance(node, dict):
+            continue
+        if node.get("recognition") != "OCR" or node.get("action") != "DoNothing":
+            continue
+        expected = node.get("expected") or []
+        if len(expected) != 1 or not isinstance(expected[0], str):
+            continue
+        old = expected[0].strip()
+        if not re.fullmatch(r"\d+:\d{2}", old):
+            continue
+        adjusted = _colon_to_seconds(old) - delta
+        if adjusted < 1:
+            nexts = node.get("next") or []
+            target = nexts[0] if nexts else None
+            if target:
+                for other_name, other in data.items():
+                    if other_name == key or not isinstance(other, dict):
+                        continue
+                    other_next = other.get("next")
+                    if not isinstance(other_next, list) or key not in other_next:
+                        continue
+                    index = other_next.index(key)
+                    if target in other_next:
+                        other_next.pop(index)
+                    else:
+                        other_next[index] = target
+            node["next"] = []
+            continue
+        new_time = _seconds_to_colon(adjusted)
+        node["expected"] = [new_time]
+        _replace_focus_time(node, old, new_time)
+    return data
+
+
+def _build_override_from_meta(stepname, meta, target):
+    kind = str(meta.get("kind") or "")
+    base = meta.get("base_remaining", DEFAULT_REMAINING)
+    if kind == "set":
+        rows = []
+        td = {}
+        for index, item in enumerate(meta.get("rows") or []):
+            rows.append((
+                item.get("time", "000"),
+                str(item.get("tp", "0")),
+                list(item.get("state") or [False] * 6),
+            ))
+            td[index] = float(item.get("delay", 0.015))
+        shifted_rows, shifted_td = shift_set_content(rows, td, target, base)
+        steps = build_set_steps(shifted_rows, shifted_td)
+        _stripped, nodes = build_set_nodes(stepname, steps)
+        _normalize_focus(nodes)
+        return nodes
+    if kind == "ub":
+        stepfile = meta.get("stepfile")
+        namelist = meta.get("namelist") or []
+        if stepfile is not None and namelist:
+            shifted = shift_ub_inst(stepfile, target, base)
+            _stripped, nodes = build_single_ub_nodes(
+                stepname, shifted, list(namelist), int(meta.get("speed", 200)))
+            _normalize_focus(nodes)
+            return nodes
+    raise ValueError("这条轴缺少可用的原始时间信息，无法应用余刀剩余时间")
+
+
+def remaining_default(base_dir, task_name=None, entry=None):
+    """这条原生轴默认的余刀剩余时间（取生成时的值；旧脚本从节点反推）。"""
+    meta = _task_meta(base_dir, task_name, entry)
+    if isinstance(meta, dict):
+        try:
+            return normalize_remaining(
+                meta.get("generated_remaining", meta.get("base_remaining", DEFAULT_REMAINING)))
+        except (TypeError, ValueError):
+            pass
+    stepname = _stepname_for_entry(entry, task_name)
+    try:
+        data = _pipeline_data(base_dir, stepname)
+        kind = _detect_kind(stepname, data)
+        if kind == "set":
+            meta = _meta_from_set_nodes(stepname, data)
+            return normalize_remaining(meta["base_remaining"])
+    except Exception:                                  # noqa: BLE001
+        pass
+    return DEFAULT_REMAINING
+
+
+def runtime_override(base_dir, task_name, entry, remaining):
+    """按派发时填的余刀剩余时间构造整份节点覆盖（供 Resource.override_pipeline）。"""
+    target = normalize_remaining(remaining)
+    stepname = _stepname_for_entry(entry, task_name)
+    meta = _task_meta(base_dir, task_name, entry)
+    if isinstance(meta, dict) and meta.get("kind") in ("set", "ub"):
+        try:
+            return _build_override_from_meta(stepname, meta, target)
+        except ValueError:
+            # meta 不完整时退回从已生成节点还原
+            pass
+
+    data = _pipeline_data(base_dir, stepname)
+    kind = _detect_kind(stepname, data)
+    if kind == "set":
+        meta = _meta_from_set_nodes(stepname, data)
+        return _build_override_from_meta(stepname, meta, target)
+    if kind == "ub":
+        patched = copy.deepcopy(data)
+        _patch_ub_nodes(stepname, patched, target, DEFAULT_REMAINING)
+        _normalize_focus(patched)
+        return patched
+    raise ValueError("这条轴不是原生 SET / 单UB 脚本，无法应用余刀剩余时间")

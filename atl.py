@@ -468,6 +468,18 @@ def prepare_run(axis, device, overrides=None):
     if not port:
         port = detect_minitouch_port(
             address, axis.root, device.get("adb_path"))
+
+    def _int_override(key, default):
+        value = overrides.get(key)
+        if value is None:
+            return default
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    total_seconds = _int_override("total_seconds", 90) or 90
+    current_seconds = _int_override("current_seconds", None)
     return AtlRequest(
         axis=axis,
         device_name=str(device.get("name") or ""),
@@ -475,6 +487,8 @@ def prepare_run(axis, device, overrides=None):
         adb_path=str(device.get("adb_path") or ""),
         pid=pid,
         port=int(port or 1111),
+        total_seconds=total_seconds,
+        current_seconds=current_seconds,
     )
 
 def _port_free(port):

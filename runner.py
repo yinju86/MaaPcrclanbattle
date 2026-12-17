@@ -679,12 +679,23 @@ class Runner:
         self._legacy_focus_tips = _load_legacy_focus_tips(path)
 
     # ------------------------------------------------------------ 执行
-    def run(self, entry, timeout=TASK_TIMEOUT, name=None):
-        """执行一条脚本入口，阻塞到结束。返回是否成功。"""
+    def run(self, entry, timeout=TASK_TIMEOUT, name=None, pipeline_override=None):
+        """执行一条脚本入口，阻塞到结束。返回是否成功。
+
+        pipeline_override：派发时按余刀剩余时间重建的节点覆盖（可选）。
+        """
         if self._resource is None or self._controller is None:
             raise RunnerError("还没连设备或没加载资源，不能执行。")
 
         from maa.tasker import Tasker
+
+        if pipeline_override:
+            try:
+                applied = self._resource.override_pipeline(pipeline_override)
+            except Exception as exc:                  # noqa: BLE001
+                raise RunnerError(f"应用余刀剩余时间失败：{exc}") from exc
+            if not applied:
+                raise RunnerError("应用余刀剩余时间失败：pipeline 覆盖被拒绝。")
 
         self._task_name = str(name or entry or "")
         self._reset_debug_capture()
