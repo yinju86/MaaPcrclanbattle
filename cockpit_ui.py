@@ -1240,11 +1240,11 @@ class CockpitWindow(QWidget):
         self.shot_button.clicked.connect(self.take_shot)
         self.auto_shot_box = QCheckBox("每秒刷新")
         self.auto_shot_box.toggled.connect(self._toggle_auto_shot)
-        self.open_dir_button = QPushButton("点击帧目录")
+        self.open_dir_button = QPushButton("截图目录")
         self.open_dir_button.setObjectName("compactButton")
         self.open_dir_button.setFixedHeight(28)
         self.open_dir_button.setCursor(Qt.PointingHandCursor)
-        self.open_dir_button.setToolTip("打开 debug/clicks（调试模式保存的点击前帧）")
+        self.open_dir_button.setToolTip("打开 debug/clicks（调试模式保存的截图）")
         self.open_dir_button.clicked.connect(self.open_click_dir)
         shot_row.addWidget(self.shot_button)
         shot_row.addWidget(self.auto_shot_box)
@@ -1252,11 +1252,11 @@ class CockpitWindow(QWidget):
         shot_row.addWidget(self.open_dir_button)
         layout.addLayout(shot_row)
 
-        self.debug_mode_box = QCheckBox("记录点击前帧")
+        self.debug_mode_box = QCheckBox("调试模式")
         self.debug_mode_box.setChecked(False)
         self.debug_mode_box.setToolTip(
-            "开启后，每次点击发出前的画面会存到 debug/clicks/；"
-            "默认关闭，每次启动都会重置为关闭")
+            "手动勾选后，执行轴时从 OCR 识别开始持续保存截图，"
+            "直到识别 UB 成功的那一帧；默认关闭，每次启动都会重置为关闭")
         self.debug_mode_box.toggled.connect(self._on_debug_mode_toggled)
         layout.addWidget(self.debug_mode_box)
 
@@ -1711,8 +1711,8 @@ class CockpitWindow(QWidget):
         self.debug_options.enabled = bool(checked)
         target = self.base_dir / "debug" / "clicks"
         if checked:
-            self.append_log(None, f"调试模式已开启：每次点击前的一帧会存到 {target}")
-            self._set_status(f"调试模式已开启：点击前帧 → {target}", "running")
+            self.append_log(None, f"调试模式已开启：执行轴时保存识别截图到 {target}")
+            self._set_status(f"调试模式已开启：识别截图 → {target}", "running")
         else:
             self.append_log(None, "调试模式已关闭")
             self._set_status("调试模式已关闭", "idle")

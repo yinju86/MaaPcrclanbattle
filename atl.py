@@ -36,6 +36,8 @@ _AUTO_SECONDS_RE = re.compile(r"\((\d+),\s*[\d\.]+\)")
 _AUTO_SECONDS_LIMIT = 361
 _AUTO_SECONDS_FALLBACK = 90
 _FRAME_PROGRESS_RE = re.compile(r"^rFrame\s*=\s*\d+")
+_FRAME_LINE_RE = re.compile(
+    r"^rFrame\s*=\s*(\d+)\s*,\s*lFrame\s*=\s*([-+0-9.eE]+)\s*,\s*lTime\s*=\s*([-+0-9.eE]+)")
 _MAX_RECONNECT_RETRIES = 2
 
 class AtlError(RuntimeError):
@@ -883,13 +885,39 @@ class _AttemptControl:
         self.cap_val = None
         self.abort_reason = None
         self._lock = threading.Lock()
+        self._prev_frame = None
+        self._logical_stalled = False
 
     def on_line(self, raw):
         text = _decode_line(raw)
         if not text:
             return
-
         if _FRAME_PROGRESS_RE.match(text):
+            match = _FRAME_LINE_RE.match(text)
+            if not match:
+                return
+            try:
+                rframe = int(match.group(1))
+                lframe = float(match.group(2))
+            except ValueError:
+                return
+            prev = self._prev_frame
+            self._prev_frame = (rframe, lframe)
+            if prev is None:
+                return
+            prev_r, prev_l = prev
+            if rframe > prev_r:
+                if abs(lframe - prev_l) <= 1e-4:
+                    if not self._logical_stalled:
+                        self._logical_stalled = True
+                        try:
+                            self.log(
+                                f"逻辑帧停止滚动：lFrame = {match.group(2).strip()}"
+                                f"（rFrame = {rframe}）")
+                        except Exception:
+                            pass
+                elif lframe != prev_l:
+                    self._logical_stalled = False
             return
         try:
             self.log(text)

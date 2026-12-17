@@ -47,56 +47,71 @@ class DebugOptions:
         self.enabled = False
 
 
-class _ClickDumper:
-    """把每次点击前的那一帧存成 PNG。
+_DEBUG_OCR_RE = re.compile(
+    r"已\s*识别\s*(\d+\s*[:：]\s*\d+)"
+    r"(?:\s*[,，]\s*等待\s*(\d+)\s*号位?\s*ub)?", re.IGNORECASE)
+_DEBUG_UB_DONE_RE = re.compile(r"已\s*(?:自动)?\s*ub", re.IGNORECASE)
 
-    写盘（PNG 编码 + 落盘）放在后台线程：通知回调里只做一次数组拷贝，
-    不能因为开调试模式就多花几十毫秒，把出刀时序拖慢。
-    """
 
-    def __init__(self, out_dir, tag=""):
+def _sanitize_filename_part(text, fallback):
+    cleaned = re.sub(r'[\\/:*?"<>|\s]+', "_", str(text or "")).strip("_")
+    return cleaned or fallback
+
+
+def _debug_seconds_label(text):
+    value = re.sub(r"\s+", "", str(text or "")).replace("：", ":")
+    if ":" in value:
+        left, right = value.split(":", 1)
+        if left.isdigit() and right.isdigit():
+            return f"{int(left)}{int(right):02d}"
+    digits = re.sub(r"\D", "", value)
+    return digits or "0"
+
+
+class _DebugDumper:
+    """调试模式截图：后台线程把帧写进 debug/clicks，不显示、不刷日志。"""
+
+    def __init__(self, out_dir):
         self.out_dir = Path(out_dir)
-        self.tag = tag or "device"
         self._queue = queue.Queue()
         self._thread = None
 
-    def submit(self, frame, node, param, log):
+    def submit(self, frame, stamp, axis, seconds, slot):
         self._ensure_thread()
-        self._queue.put((time.time(), frame, node or "", dict(param or {}), log))
+        self._queue.put((stamp, frame, axis, seconds, slot))
 
     def _ensure_thread(self):
         if self._thread is not None and self._thread.is_alive():
             return
         self._thread = threading.Thread(
-            target=self._run, name="maa-click-dump", daemon=True)
+            target=self._run, name="maa-debug-dump", daemon=True)
         self._thread.start()
 
     def _run(self):
         while True:
-            stamp, frame, node, param, log = self._queue.get()
+            stamp, frame, axis, seconds, slot = self._queue.get()
             try:
-                path = self._save(frame, stamp, node, param)
-                detail = f"节点 {node or '?'}"
-                if "x" in param and "y" in param:
-                    detail += f"，点击 ({param['x']}, {param['y']})"
-                log(f"[调试] 点击前帧：{path.name}（{detail}）")
-            except Exception as exc:              # noqa: BLE001
-                try:
-                    log(f"[调试] 保存点击前帧失败：{exc}")
-                except Exception:
-                    pass
+                self._save(frame, stamp, axis, seconds, slot)
+            except Exception:
+                pass
 
-    def _save(self, frame, stamp, node, param):
+    def _save(self, frame, stamp, axis, seconds, slot):
         self.out_dir.mkdir(parents=True, exist_ok=True)
         local = time.localtime(stamp)
         millis = int((stamp - int(stamp)) * 1000)
-        safe_node = re.sub(r'[\\/:*?"<>|\s]+', "_", node) or "node"
-        coord = ""
-        if "x" in param and "y" in param:
-            coord = f"_x{param['x']}_y{param['y']}"
-        name = (time.strftime("%Y%m%d-%H%M%S", local)
-                + f"-{millis:03d}_{self.tag}_{safe_node}{coord}.png")
+        axis_part = _sanitize_filename_part(axis, "axis")
+        seconds_part = _debug_seconds_label(seconds)
+        slot_text = "ub"
+        if slot is not None and str(slot).strip():
+            slot_text = f"{str(slot).strip()}ub"
+        stamp_part = f"{time.strftime('%H%M%S', local)}-{millis:03d}"
+        name = f"{axis_part}_{seconds_part}_{slot_text}_{stamp_part}.png"
         path = self.out_dir / name
+        index = 2
+        while path.exists():
+            path = self.out_dir / (
+                f"{axis_part}_{seconds_part}_{slot_text}_{stamp_part}-{index}.png")
+            index += 1
         _write_png(frame, path)
         return path
 
@@ -330,6 +345,9 @@ class Runner:
         self._legacy_focus_tips = {}
         self._last_focus_text = ""
         self._dumper = None
+        self._task_name = ""
+        self._debug_capture = None
+        self._debug_lock = threading.Lock()
 
         self._notification = None
         self._resource = None
@@ -402,6 +420,7 @@ class Runner:
         class Handler(NotificationHandler):
             def on_tasker_task(self, noti_type, detail):
                 entry = getattr(detail, "entry", "")
+                owner._reset_debug_capture()
                 if noti_type == NotificationType.Starting:
                     owner._last_focus_text = ""
                     log(f"开始执行：{entry}")
@@ -422,15 +441,22 @@ class Runner:
 
             def on_node_recognition(self, noti_type, detail):
                 # 每识别命中一个节点就报一次，界面上就是「实时进度」
-                if noti_type != NotificationType.Succeeded:
-                    return
                 name = getattr(detail, "name", "")
-                if name:
-                    owner._current_node = name
+                if noti_type != NotificationType.Succeeded:
+                    if owner._debug_enabled():
+                        text = _focus_text(getattr(detail, "focus", None),
+                                           "Node.Recognition.Succeeded")
+                        if not text and name:
+                            text = owner._legacy_focus_tips.get(name, "")
+                        owner._debug_on_recognition(noti_type, name, text)
+                    return
                 text = _focus_text(getattr(detail, "focus", None),
                                    "Node.Recognition.Succeeded")
                 if not text and name:
                     text = owner._legacy_focus_tips.get(name, "")
+                owner._debug_on_recognition(noti_type, name, text)
+                if name:
+                    owner._current_node = name
                 self._focus(name, text)
 
             def on_node_action(self, noti_type, detail):
@@ -449,9 +475,6 @@ class Runner:
                 # 只提示连接环节，点击/滑动太密，会把日志刷没
                 if action == "connect":
                     log(f"设备连接：{noti_type.name}")
-                    return
-                if noti_type == NotificationType.Starting:
-                    owner._maybe_dump_click(action, getattr(detail, "param", None))
 
             def on_unknown_notification(self, msg, details):
                 if msg.startswith("Controller"):
@@ -467,32 +490,109 @@ class Runner:
         return self._notification
 
     # ------------------------------------------------------------ 调试模式
-    def _maybe_dump_click(self, action, param):
-        """调试模式：点击刚要发出去时，把控制器缓存的上一帧拷一份存盘。
-
-        控制器缓存的就是触发这次点击的那次截图（识别→点击之间不会重新截屏），
-        也就是「执行点击的前一帧」。开关关闭时这里只做一次布尔判断。
-        """
-        if action != "click":
-            return
+    def _debug_enabled(self):
         debug = self._debug
-        if debug is None or not getattr(debug, "enabled", False):
-            return
+        return bool(debug is not None and getattr(debug, "enabled", False))
+
+    def _reset_debug_capture(self):
+        with self._debug_lock:
+            self._debug_capture = None
+
+    def _debug_frame(self):
         controller = self._controller
         if controller is None:
-            return
+            return None
         try:
             frame = controller.cached_image
             if frame is None or getattr(frame, "size", 0) == 0:
-                return
-            frame = frame.copy()
+                return None
+            return frame.copy()
         except Exception:
+            return None
+
+    def _debug_slot_from_node(self, node_name):
+        if not node_name or self._resource is None:
+            return ""
+        try:
+            data = self._resource.get_node_data(node_name)
+        except Exception:
+            return ""
+        if not isinstance(data, dict):
+            return ""
+        target = data.get("target")
+        if isinstance(target, (list, tuple)) and target:
+            try:
+                x = float(target[0])
+            except (TypeError, ValueError):
+                return ""
+            n = int(round((x - 140.0) / 160.0))
+            if 1 <= n <= 5 and abs(x - (140 + n * 160)) <= 5:
+                return str(n)
+        return ""
+
+    def _debug_slot_after(self, node_name):
+        if not node_name or self._resource is None:
+            return ""
+        try:
+            data = self._resource.get_node_data(node_name)
+        except Exception:
+            return ""
+        if not isinstance(data, dict):
+            return ""
+        for nxt in data.get("next") or []:
+            slot = self._debug_slot_from_node(nxt)
+            if slot:
+                return slot
+        return ""
+
+    def _debug_submit(self, frame, state, stamp):
+        if frame is None:
             return
         dumper = self._dumper
         if dumper is None:
-            dumper = _ClickDumper(self.base_dir / "debug" / "clicks", self.tag)
+            dumper = _DebugDumper(self.base_dir / "debug" / "clicks")
             self._dumper = dumper
-        dumper.submit(frame, self._current_node, param, self._log)
+        dumper.submit(frame, stamp, state.get("axis", ""),
+                      state.get("seconds", ""), state.get("slot", ""))
+
+    def _debug_on_recognition(self, noti_type, name, text):
+        if not self._debug_enabled():
+            if self._debug_capture is not None:
+                self._debug_capture = None
+            return
+        type_name = getattr(noti_type, "name", "")
+        if type_name not in ("Failed", "Succeeded"):
+            return
+        stamp = time.time()
+        text = (text or "").strip()
+        with self._debug_lock:
+            active = self._debug_capture
+            if active is None:
+                if type_name != "Succeeded":
+                    return
+                match = _DEBUG_OCR_RE.search(text)
+                if not match:
+                    return
+                slot_from_text = (match.group(2) or "").strip()
+                slot = slot_from_text or self._debug_slot_after(name)
+                active = {
+                    "axis": self._task_name or "",
+                    "seconds": match.group(1).strip(),
+                    "slot": slot,
+                    "start_node": name or "",
+                    "stop_on_next": bool(slot_from_text),
+                }
+                self._debug_capture = active
+                self._debug_submit(self._debug_frame(), active, stamp)
+                return
+            self._debug_submit(self._debug_frame(), active, stamp)
+            if type_name == "Succeeded":
+                if active.get("stop_on_next"):
+                    stop = (name or "") != active.get("start_node", "")
+                else:
+                    stop = bool(_DEBUG_UB_DONE_RE.search(text))
+                if stop:
+                    self._debug_capture = None
 
     def _ensure_toolkit(self):
         if self._toolkit_inited:
@@ -579,13 +679,15 @@ class Runner:
         self._legacy_focus_tips = _load_legacy_focus_tips(path)
 
     # ------------------------------------------------------------ 执行
-    def run(self, entry, timeout=TASK_TIMEOUT):
+    def run(self, entry, timeout=TASK_TIMEOUT, name=None):
         """执行一条脚本入口，阻塞到结束。返回是否成功。"""
         if self._resource is None or self._controller is None:
             raise RunnerError("还没连设备或没加载资源，不能执行。")
 
         from maa.tasker import Tasker
 
+        self._task_name = str(name or entry or "")
+        self._reset_debug_capture()
         self._stop.clear()
         tasker = Tasker(notification_handler=self._handler())
         if not tasker.bind(self._resource, self._controller):

@@ -1815,8 +1815,8 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
         thread.start()
 
     def _on_sync_fail(self, message):
-        # 工作表对不上时不能用缓存兜底——缓存很可能是别的月份的轴
-        is_mismatch = '当前渲染的是' in message
+        # 工作表对不上或当月表还没建时不能用缓存兜底——缓存很可能是别的月份的轴
+        is_mismatch = ('当前渲染的是' in message) or ('尚未建立' in message)
         cache = None if is_mismatch else load_cache()
 
         if cache:

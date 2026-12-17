@@ -131,7 +131,7 @@ class _Worker(QThread):
             self.state.emit(STATE_RUNNING)
             ok = False
             try:
-                ok = self._runner.run(entry)
+                ok = self._runner.run(entry, name=name)
             except runner.RunnerError as exc:
                 self.log.emit(str(exc))
             self.task.emit("")

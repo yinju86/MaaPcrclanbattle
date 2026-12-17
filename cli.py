@@ -437,9 +437,11 @@ def _cmd_run(args):
         return
 
     entry = None
+    task_name = args.task
     for name, ent in tasks:
         if args.task in (name, ent):
             entry = ent
+            task_name = name
             break
     if entry is None:
         raise CliError(f"没有找到脚本「{args.task}」。不带 --task 可以列出全部。")
@@ -457,7 +459,7 @@ def _cmd_run(args):
         r.connect(device)
         r.load_resource()
         _emit(f"开始执行：{entry}")
-        ok = r.run(entry, timeout=args.timeout)
+        ok = r.run(entry, timeout=args.timeout, name=task_name)
     except runner.RunnerError as exc:
         raise CliError(str(exc)) from None
 

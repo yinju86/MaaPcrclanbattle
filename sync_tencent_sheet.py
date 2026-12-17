@@ -77,6 +77,16 @@ class TabMismatch(Exception):
             f"请先在浏览器里打开「{want}」，或等它成为默认工作表。")
 
 
+class CurrentMonthMissing(TabMismatch):
+    """当月工作表还没有建立：不取任何轴。"""
+
+    def __init__(self, want: str, got: str):
+        Exception.__init__(
+            self,
+            f"当月工作表「{want}」尚未建立，当前打开的是「{got or '未知'}」，"
+            f"未获取任何轴。")
+
+
 # --------------------------------------------------------------------------- #
 # 当月工作表名
 # --------------------------------------------------------------------------- #
@@ -468,7 +478,10 @@ def fetch_codes(doc_id: str = DOC_ID, expect: str | None = None,
     want = expect
     if want is None:
         cur = pick_current_tab(tabs, now)
-        want = cur["name"] if cur else ""
+        if cur is None:
+            month = (now or datetime.now())
+            raise CurrentMonthMissing(month_tab_names(month)[0], active_name)
+        want = cur["name"]
 
     if want and active_name != want:
         raise TabMismatch(want, active_name)
