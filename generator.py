@@ -5,7 +5,7 @@ import dll_guard
 
 dll_guard.preload_msvcp()
 
-from PyQt5.QtWidgets import QLineEdit,QApplication, QWidget,QLabel, QVBoxLayout, QTableWidget, QTableWidgetItem, QComboBox, QPushButton, QCheckBox, QMessageBox,QHBoxLayout,QDialog,QTextEdit, QMenuBar, QMenu, QActionGroup, QFileDialog
+from PyQt5.QtWidgets import QLineEdit,QApplication, QWidget,QLabel, QVBoxLayout, QTableWidget, QTableWidgetItem, QComboBox, QPushButton, QCheckBox, QMessageBox,QHBoxLayout,QDialog,QTextEdit, QMenuBar, QMenu, QActionGroup, QFileDialog, QInputDialog
 from PyQt5.QtCore import Qt, QPoint, QThread, pyqtSignal, QBuffer, QIODevice, QTimer
 from PyQt5.QtGui import QIntValidator, QImage, QPixmap, QKeySequence
 import random
@@ -661,7 +661,7 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
         self.input_layout = QHBoxLayout()
         self.label = QLabel("轴名：")
         self.input_box = QLineEdit()
-        self.input_box.setPlaceholderText("前两位必须为boss编号,如E5,D4")
+        self.input_box.setPlaceholderText("前两位必须为D1-D5，如D4浮城-开关set")
         self.input_layout.addWidget(self.label)
         self.input_layout.addWidget(self.input_box)
         
@@ -1425,9 +1425,34 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             self._last_set_raw = (raw_rows, raw_td, remaining)
             return content, td
     
+    _BOSS_PREFIXES = ("D1", "D2", "D3", "D4", "D5")
+
+    def _ensure_boss_prefix(self, name):
+        """生成前强制校验轴名前两位是 D1~D5。
+
+        不合规时弹 6 选项让用户选一个 BOSS 编号加到前缀（D1~D5，其他 → D0）。
+        返回补齐前缀后的轴名；用户取消返回 None，调用方应中止生成。
+        """
+        name = (name or "").strip()
+        if name[:2].upper() in self._BOSS_PREFIXES:
+            return name
+        options = list(self._BOSS_PREFIXES) + ["其他（D0）"]
+        choice, ok = QInputDialog.getItem(
+            self, "轴名前缀",
+            f"轴名「{name or '（空）'}」前两位不是 D1~D5。\n"
+            "请选择要加到前缀的 BOSS 编号（选「其他」会加 D0）：",
+            options, 0, False)
+        if not ok:
+            return None
+        prefix = choice if choice in self._BOSS_PREFIXES else "D0"
+        return f"{prefix}{name}"
+
     def usecontent(self,content,td={},meta=None):
         if self.is_text_mode:
-            stepname = self.input_box.text()
+            stepname = self._ensure_boss_prefix(self.input_box.text())
+            if stepname is None:
+                return False
+            self.input_box.setText(stepname)
             # output_content() 返回 (处理后的指令串, 5个角色名列表)
             stepfile, namelist = self.output_content()
             remaining = self._remaining_value()
@@ -1446,14 +1471,18 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             msg.setText('已生成单次UB脚本')
             msg.setIcon(QMessageBox.Information)
             msg.exec_()
-            return
+            return True
         
         if meta is None:
             meta = pipeline.make_set_meta(
                 content, td, pipeline.DEFAULT_REMAINING)
         output_text = build_set_steps(content, td)
         input_text = self.input_box.text()
-        stepname=input_text if input_text.strip() else f"{random.randint(100,999)}"
+        stepname = input_text if input_text.strip() else f"{random.randint(100,999)}"
+        stepname = self._ensure_boss_prefix(stepname)
+        if stepname is None:
+            return False
+        self.input_box.setText(stepname)
         if int(self.offsetX):
             stepname=f"{self.offsetX}{stepname}"
         code=sharecode.to_share(content,td)
@@ -1464,6 +1493,7 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
         msg.setText(f'已生成脚本 "{stepname}"')
         msg.setIcon(QMessageBox.Information)
         msg.exec_()
+        return True
     def genbymanual(self):
         try:
             c,t=self.output_content()
@@ -1545,6 +1575,9 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
                 if len(stepname) >= 5 and stepname[:5].isdigit():
                     self.offsetX = stepname[:5]
                     stepname = stepname[5:]
+                stepname = self._ensure_boss_prefix(stepname)
+                if stepname is None:
+                    return
                 self.text_edit.setPlainText(content)
                 self.input_box.setText(stepname)
                 self.char_input.setText(td)
@@ -1573,7 +1606,8 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
                 else:
                     c, t = sharecode.from_share(a)
                     self.set_input(c, t)
-                self.usecontent(c, t)
+                if self.usecontent(c, t) is False:
+                    return
                 if self.no_script_checkbox.isChecked():
                     stepname = self.input_box.text() if self.input_box.text().strip() else f"{random.randint(100,999)}"
                     pipeline_path = Path('resource/pipeline') / f'{stepname}.json'
