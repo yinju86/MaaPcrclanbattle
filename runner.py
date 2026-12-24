@@ -348,6 +348,8 @@ class Runner:
         self._task_name = ""
         self._debug_capture = None
         self._debug_lock = threading.Lock()
+        self._verifier = None
+        self._verify_failed = False
 
         self._notification = None
         self._resource = None
@@ -426,9 +428,11 @@ class Runner:
                     log(f"开始执行：{entry}")
                     self._progress("task", entry, "start")
                 elif noti_type == NotificationType.Succeeded:
+                    owner._cancel_verifier()
                     log(f"执行完成：{entry}")
                     self._progress("task", entry, "succeeded")
                 elif noti_type == NotificationType.Failed:
+                    owner._cancel_verifier()
                     log(f"执行失败：{entry}（画面没对上，或设备中途断开）")
                     self._progress("task", entry, "failed")
 
@@ -442,6 +446,9 @@ class Runner:
             def on_node_recognition(self, noti_type, detail):
                 # 每识别命中一个节点就报一次，界面上就是「实时进度」
                 name = getattr(detail, "name", "")
+                if name:
+                    # Starting/Failed 也通知核对：用来判断点击完成后开始轮询下一节点
+                    owner._notify_verifier_node(name)
                 if noti_type != NotificationType.Succeeded:
                     if owner._debug_enabled():
                         text = _focus_text(getattr(detail, "focus", None),
@@ -457,6 +464,7 @@ class Runner:
                 owner._debug_on_recognition(noti_type, name, text)
                 if name:
                     owner._current_node = name
+                    owner._notify_verifier_node(name)
                 self._focus(name, text)
 
             def on_node_action(self, noti_type, detail):
@@ -465,15 +473,18 @@ class Runner:
                 name = getattr(detail, "name", "") or owner._current_node
                 if name:
                     owner._current_node = name
+                    owner._notify_verifier_node(name)
                 text = _focus_text(getattr(detail, "focus", None),
                                    "Node.Action.Starting")
                 if text:
                     self._focus(name, text)
 
             def on_controller_action(self, noti_type, detail):
-                action = getattr(detail, "action", "")
+                action = str(getattr(detail, "action", "") or "")
+                if action.lower() == "click" and noti_type == NotificationType.Starting:
+                    owner._notify_verifier_click(owner._current_node)
                 # 只提示连接环节，点击/滑动太密，会把日志刷没
-                if action == "connect":
+                if action.lower() == "connect":
                     log(f"设备连接：{noti_type.name}")
 
             def on_unknown_notification(self, msg, details):
@@ -594,6 +605,108 @@ class Runner:
                 if stop:
                     self._debug_capture = None
 
+    # ------------------------------------------------------------ 打轴核对
+    def _start_verifier(self, verify_plan):
+        self._cancel_verifier()
+        self._verify_failed = False
+        if not isinstance(verify_plan, dict) or not verify_plan:
+            return
+        kind = verify_plan.get("kind")
+        if kind not in ("set", "ub"):
+            return
+        try:
+            import verify as verify_mod
+
+            checker = verify_mod.get_checker(self.base_dir / "resource")
+        except Exception as exc:              # noqa: BLE001
+            self._log(f"核对未启用：{exc}")
+            return
+        if kind == "set":
+            mode = "set"
+            count = len(verify_plan.get("rows") or [])
+            self._log(f"核对已启用：开关SET 逐行状态对比（{count} 行）")
+        else:
+            mode = "double"
+            self._log("核对已启用：出现双SET即按菜单并停止")
+        self._verifier = verify_mod.AxisVerifier(
+            mode=mode,
+            checker=checker,
+            capture=self._verify_capture,
+            on_fail=self._verify_fail,
+            log=self._log,
+            plan=verify_plan,
+        )
+
+    def _cancel_verifier(self):
+        verifier = self._verifier
+        if verifier is not None:
+            try:
+                verifier.cancel()
+            except Exception:
+                pass
+
+    def _close_verifier(self):
+        verifier = self._verifier
+        self._verifier = None
+        if verifier is not None:
+            try:
+                verifier.close()
+            except Exception:
+                pass
+
+    def _notify_verifier_node(self, name):
+        verifier = self._verifier
+        if verifier is not None:
+            try:
+                verifier.notify_node(name)
+            except Exception:
+                pass
+
+    def _notify_verifier_click(self, node_name=None):
+        verifier = self._verifier
+        if verifier is not None:
+            try:
+                if node_name:
+                    verifier.notify_node(node_name)
+                else:
+                    verifier.notify_click()
+            except Exception:
+                pass
+
+    def _verify_capture(self, timeout=3.0):
+        """核对用截图：走当前控制器，1ms 轮询尽快拿帧。"""
+        controller = self._controller
+        if controller is None:
+            raise RunnerError("还没连接设备，核对截不到画面。")
+        job = controller.post_screencap()
+        deadline = time.monotonic() + timeout
+        while not job.done:
+            if time.monotonic() > deadline:
+                raise RunnerError(f"核对截图超时（{timeout} 秒）")
+            time.sleep(0.001)
+        if not job.succeeded:
+            raise RunnerError("核对截图失败：设备可能已经断开。")
+        return job.get()
+
+    def _verify_fail(self, reason):
+        self._verify_failed = True
+        self._log(f"核对失败：{reason}，已按菜单并停止")
+        controller = self._controller
+        if controller is not None:
+            try:
+                job = controller.post_click(1197, 34)
+                deadline = time.monotonic() + 2.0
+                while not job.done and time.monotonic() < deadline:
+                    time.sleep(0.002)
+            except Exception:
+                pass
+        tasker = self._tasker
+        if tasker is not None:
+            try:
+                tasker.post_stop()
+            except Exception:
+                pass
+
     def _ensure_toolkit(self):
         if self._toolkit_inited:
             return
@@ -679,10 +792,12 @@ class Runner:
         self._legacy_focus_tips = _load_legacy_focus_tips(path)
 
     # ------------------------------------------------------------ 执行
-    def run(self, entry, timeout=TASK_TIMEOUT, name=None, pipeline_override=None):
+    def run(self, entry, timeout=TASK_TIMEOUT, name=None, pipeline_override=None,
+            verify_plan=None):
         """执行一条脚本入口，阻塞到结束。返回是否成功。
 
         pipeline_override：派发时按余刀剩余时间重建的节点覆盖（可选）。
+        verify_plan：打轴核对计划（可选，见 pipeline.verification_plan）。
         """
         if self._resource is None or self._controller is None:
             raise RunnerError("还没连设备或没加载资源，不能执行。")
@@ -700,23 +815,28 @@ class Runner:
         self._task_name = str(name or entry or "")
         self._reset_debug_capture()
         self._stop.clear()
+        self._verify_failed = False
         tasker = Tasker(notification_handler=self._handler())
         if not tasker.bind(self._resource, self._controller):
             raise RunnerError("任务器绑定失败。")
         if not tasker.inited:
             raise RunnerError("任务器初始化失败：检查资源与控制器是否都就绪。")
         self._tasker = tasker
+        self._start_verifier(verify_plan)
 
-        job = tasker.post_task(entry)
+        job = None
         try:
+            job = tasker.post_task(entry)
             self._wait(job, timeout, f"执行 {entry}")
         finally:
             self._tasker = None
-        return bool(job.succeeded)
+            self._close_verifier()
+        return bool(job is not None and job.succeeded) and not self._verify_failed
 
     def stop(self):
         """请求停止当前任务（可以在另一个线程里调）。"""
         self._stop.set()
+        self._cancel_verifier()
         tasker = self._tasker
         if tasker is not None:
             try:
@@ -739,6 +859,34 @@ class Runner:
         if not job.succeeded:
             raise RunnerError("截图失败：设备可能已经断开。")
         return job.get()
+
+    def measure_screencap(self, samples=3, timeout=5):
+        """连续截几张图测耗时，返回 (中位耗时 ms, 各次耗时 ms 列表)。
+
+        走的是和正式执行同一条 post_screencap 路径（同样的截图方式/配置），
+        所以能代表这台模拟器在打轴时的实际截图延迟。只用于界面显示与
+        派发前检测，不保存图片。
+        """
+        if self._controller is None:
+            raise RunnerError("还没连接设备，检测不了截图耗时。")
+        count = max(1, int(samples))
+        times = []
+        for _ in range(count):
+            started = time.perf_counter()
+            job = self._controller.post_screencap()
+            # 专用 1ms 轮询：通用 _wait 的 50ms 间隔会把误差加进耗时里
+            deadline = time.monotonic() + timeout
+            while not job.done:
+                if time.monotonic() > deadline:
+                    raise RunnerError(f"截图超时（{timeout} 秒）")
+                time.sleep(0.001)
+            elapsed = (time.perf_counter() - started) * 1000.0
+            if not job.succeeded:
+                raise RunnerError("截图失败：设备可能已经断开。")
+            times.append(elapsed)
+        ordered = sorted(times)
+        median = ordered[len(ordered) // 2]
+        return median, times
 
     def click(self, x, y):
         """在设备画面上点一下，调试面板用。"""
@@ -764,6 +912,7 @@ class Runner:
             time.sleep(0.05)
 
     def close(self):
+        self._close_verifier()
         self._tasker = None
         self._controller = None
         self._resource = None

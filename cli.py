@@ -447,6 +447,7 @@ def _cmd_run(args):
         raise CliError(f"没有找到脚本「{args.task}」。不带 --task 可以列出全部。")
 
     override = None
+    verify_plan = None
     remaining = getattr(args, "remaining", None)
     if remaining:
         try:
@@ -454,6 +455,11 @@ def _cmd_run(args):
                 target, task_name, entry, remaining)
         except Exception as exc:                      # noqa: BLE001
             raise CliError(f"应用余刀剩余时间失败：{exc}") from None
+    try:
+        verify_plan = pipeline.verification_plan(
+            target, task_name, entry, remaining or None, nodes=override)
+    except Exception:                                 # noqa: BLE001
+        verify_plan = None
 
     try:
         r = runner.Runner(target, log=_emit)
@@ -469,7 +475,7 @@ def _cmd_run(args):
         r.load_resource()
         _emit(f"开始执行：{entry}")
         ok = r.run(entry, timeout=args.timeout, name=task_name,
-                   pipeline_override=override)
+                   pipeline_override=override, verify_plan=verify_plan)
     except runner.RunnerError as exc:
         raise CliError(str(exc)) from None
 

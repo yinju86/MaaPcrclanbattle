@@ -1,0 +1,127 @@
+{
+  "exit_battle_entry": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "rate_limit": 100,
+    "next": [
+      "exit_battle_abandon",
+      "exit_battle_close_dialog",
+      "exit_battle_to_mainmenu"
+    ]
+  },
+  "exit_battle_abandon": {
+    "recognition": "OCR",
+    "expected": "放弃",
+    "roi": [
+      790,
+      540,
+      180,
+      90
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 900,
+    "next": [
+      "exit_battle_confirm"
+    ]
+  },
+  "exit_battle_confirm": {
+    "recognition": "OCR",
+    "expected": "退出训练战斗",
+    "roi": [
+      420,
+      160,
+      440,
+      70
+    ],
+    "timeout": 3000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "exit_battle_confirm_abandon"
+    ]
+  },
+  "exit_battle_confirm_abandon": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      490,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "exit_battle_after"
+    ]
+  },
+  "exit_battle_after": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 5000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "exit_battle_close_dialog"
+    ]
+  },
+  "exit_battle_close_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "Click",
+    "target": [
+      638,
+      638,
+      4,
+      4
+    ],
+    "post_delay": 1200,
+    "next": [
+      "exit_battle_to_mainmenu"
+    ]
+  },
+  "exit_battle_to_mainmenu": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1196,
+      664,
+      4,
+      4
+    ],
+    "post_delay": 1500,
+    "next": [
+      "exit_battle_done"
+    ]
+  },
+  "exit_battle_done": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      60,
+      225,
+      280,
+      80
+    ],
+    "timeout": 5000,
+    "action": "DoNothing",
+    "post_delay": 100
+  }
+}

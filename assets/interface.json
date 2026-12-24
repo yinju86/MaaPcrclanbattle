@@ -14,6 +14,25 @@
         }
     ],
     "task": [
-       
+        {
+            "name": "D1 训练模式",
+            "entry": "pretrain_D1_entry"
+        },
+        {
+            "name": "D2 训练模式",
+            "entry": "pretrain_D2_entry"
+        },
+        {
+            "name": "D3 训练模式",
+            "entry": "pretrain_D3_entry"
+        },
+        {
+            "name": "D4 训练模式",
+            "entry": "pretrain_D4_entry"
+        },
+        {
+            "name": "D5 训练模式",
+            "entry": "pretrain_D5_entry"
+        }
     ]
 }

@@ -1013,21 +1013,27 @@ def _patch_ub_nodes(stepname, data, remaining, base_remaining=DEFAULT_REMAINING)
     return data
 
 
+def _set_steps_for_target(meta, target):
+    """按目标余刀把 SET 轴的 meta 行平移成 build_set_steps 的 steps。"""
+    rows = []
+    td = {}
+    for index, item in enumerate(meta.get("rows") or []):
+        rows.append((
+            item.get("time", "000"),
+            str(item.get("tp", "0")),
+            list(item.get("state") or [False] * 6),
+        ))
+        td[index] = float(item.get("delay", 0.015))
+    shifted_rows, shifted_td = shift_set_content(
+        rows, td, target, meta.get("base_remaining", DEFAULT_REMAINING))
+    return build_set_steps(shifted_rows, shifted_td)
+
+
 def _build_override_from_meta(stepname, meta, target):
     kind = str(meta.get("kind") or "")
     base = meta.get("base_remaining", DEFAULT_REMAINING)
     if kind == "set":
-        rows = []
-        td = {}
-        for index, item in enumerate(meta.get("rows") or []):
-            rows.append((
-                item.get("time", "000"),
-                str(item.get("tp", "0")),
-                list(item.get("state") or [False] * 6),
-            ))
-            td[index] = float(item.get("delay", 0.015))
-        shifted_rows, shifted_td = shift_set_content(rows, td, target, base)
-        steps = build_set_steps(shifted_rows, shifted_td)
+        steps = _set_steps_for_target(meta, target)
         _stripped, nodes = build_set_nodes(stepname, steps)
         _normalize_focus(nodes)
         return nodes
@@ -1087,3 +1093,81 @@ def runtime_override(base_dir, task_name, entry, remaining):
         _normalize_focus(patched)
         return patched
     raise ValueError("这条轴不是原生 SET / 单UB 脚本，无法应用余刀剩余时间")
+
+
+def verification_plan(base_dir, task_name, entry, remaining=None, nodes=None):
+    """构造打轴核对的计划（供 dispatch 时传给执行器）。
+
+    - 开关 SET：kind="set"，rows[i] 含按余刀平移后第 i 行的累积预期状态
+      （[SET1..SET5, auto]）和该行会触发的点击节点名 click_nodes。
+    - 单 UB：kind="ub"，核对规则是画面出现双 SET 即异常；click_nodes 为
+      本次实际节点覆盖里所有 Click 节点名（用于判断点击事件）。
+    - 其它/拿不到信息：返回 None（不启用核对）。
+    """
+    stepname = _stepname_for_entry(entry, task_name)
+    meta = _task_meta(base_dir, task_name, entry)
+    kind = ""
+    if isinstance(meta, dict) and meta.get("kind") in ("set", "ub"):
+        kind = meta["kind"]
+    if not kind:
+        try:
+            data = _pipeline_data(base_dir, stepname)
+            kind = _detect_kind(stepname, data)
+            if kind == "set" and not isinstance(meta, dict):
+                meta = _meta_from_set_nodes(stepname, data)
+        except Exception:                              # noqa: BLE001
+            return None
+    if kind == "ub":
+        source = nodes
+        if not isinstance(source, dict):
+            try:
+                source = _pipeline_data(base_dir, stepname)
+            except Exception:                          # noqa: BLE001
+                source = {}
+        click_nodes = [
+            node_name for node_name, node in (source or {}).items()
+            if isinstance(node, dict)
+            and str(node.get("action", "")).lower() == "click"
+        ]
+        return {
+            "kind": "ub",
+            "mode": "double_set",
+            "step": stepname,
+            "click_nodes": click_nodes,
+        }
+    if kind != "set" or not isinstance(meta, dict):
+        return None
+    if remaining is not None:
+        try:
+            target = normalize_remaining(remaining)
+        except (TypeError, ValueError):
+            return None
+    else:
+        try:
+            target = normalize_remaining(
+                meta.get("generated_remaining",
+                         meta.get("base_remaining", DEFAULT_REMAINING)))
+        except (TypeError, ValueError):
+            target = DEFAULT_REMAINING
+    try:
+        steps = _set_steps_for_target(meta, target)
+    except Exception:                                  # noqa: BLE001
+        return None
+    current = [False] * 6
+    rows = []
+    for index, (time_text, tp, diff, _delay) in enumerate(steps):
+        click_nodes = []
+        if str(tp) != "6":
+            changed = [slot for slot in range(6) if diff[slot]]
+            for slot in range(6):
+                if diff[slot]:
+                    current[slot] = not current[slot]
+            click_nodes = [f"{stepname}c{slot + 1}_{index}" for slot in changed]
+        rows.append({
+            "index": index,
+            "time": time_text,
+            "tp": str(tp),
+            "state": list(current),
+            "click_nodes": click_nodes,
+        })
+    return {"kind": "set", "step": stepname, "rows": rows}

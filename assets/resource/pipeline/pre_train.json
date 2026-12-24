@@ -1,0 +1,2489 @@
+{
+  "pretrain_D1_entry": {
+    "next": [
+      "pretrain_D1_nav_check",
+      "pretrain_D1_nav_adventure"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_D1_open": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D1_dialog"
+    ]
+  },
+  "pretrain_D1_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D1_tab"
+    ]
+  },
+  "pretrain_D1_tab": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      484,
+      202,
+      2,
+      2
+    ],
+    "post_delay": 900,
+    "next": [
+      "pretrain_D1_swipe1"
+    ]
+  },
+  "pretrain_D1_swipe1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      639,
+      519,
+      2,
+      2
+    ],
+    "end": [
+      639,
+      299,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D1_phase4"
+    ]
+  },
+  "pretrain_D1_phase4": {
+    "recognition": "OCR",
+    "expected": "第4阶段",
+    "roi": [
+      340,
+      240,
+      620,
+      330
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      125,
+      -32,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D1_detail_challenge"
+    ]
+  },
+  "pretrain_D1_detail_challenge": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "start.png"
+    ],
+    "threshold": 0.86,
+    "roi": [
+      1000,
+      560,
+      230,
+      100
+    ],
+    "timeout": 15000,
+    "action": "Click",
+    "post_delay": 2500,
+    "next": [
+      "pretrain_D1_team_ready"
+    ]
+  },
+  "pretrain_D1_team_ready": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 20000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D1_open_presets"
+    ]
+  },
+  "pretrain_D1_open_presets": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      121,
+      2,
+      2
+    ],
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D1_presets_ready"
+    ]
+  },
+  "pretrain_D1_presets_ready": {
+    "recognition": "OCR",
+    "expected": "我的队伍一览",
+    "roi": [
+      420,
+      20,
+      440,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D1_group5"
+    ]
+  },
+  "pretrain_D1_group5": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      917,
+      109,
+      2,
+      2
+    ],
+    "post_delay": 800,
+    "next": [
+      "pretrain_D1_find_team"
+    ]
+  },
+  "pretrain_D1_find_team": {
+    "recognition": "OCR",
+    "expected": "D1",
+    "roi": [
+      40,
+      150,
+      170,
+      450
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      968,
+      19,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D1_after_recall"
+    ]
+  },
+  "pretrain_D1_after_recall": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 15000,
+    "action": "DoNothing",
+    "post_delay": 900,
+    "next": [
+      "pretrain_D1_has_empty",
+      "pretrain_D1_full_go"
+    ]
+  },
+  "pretrain_D1_has_empty": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_empty_slot.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      40,
+      520,
+      220,
+      160
+    ],
+    "timeout": 2500,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D1_wait_filled"
+    ]
+  },
+  "pretrain_D1_wait_filled": {
+    "recognition": "OCR",
+    "expected": "支援",
+    "roi": [
+      40,
+      540,
+      780,
+      140
+    ],
+    "timeout": 90000,
+    "rate_limit": 300,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D1_equip_btn"
+    ]
+  },
+  "pretrain_D1_full_go": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D1_equip_btn"
+    ]
+  },
+  "pretrain_D1_equip_btn": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      809,
+      601,
+      2,
+      2
+    ],
+    "post_delay": 1400,
+    "next": [
+      "pretrain_D1_equip_dialog"
+    ]
+  },
+  "pretrain_D1_equip_dialog": {
+    "recognition": "OCR",
+    "expected": "特别装备设定",
+    "roi": [
+      440,
+      20,
+      400,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D1_auto_equip"
+    ]
+  },
+  "pretrain_D1_auto_equip": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      817,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D1_auto_dialog"
+    ]
+  },
+  "pretrain_D1_auto_dialog": {
+    "recognition": "OCR",
+    "expected": "自动特别装备设定",
+    "roi": [
+      400,
+      20,
+      480,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D1_auto_confirm"
+    ]
+  },
+  "pretrain_D1_auto_confirm": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 2200,
+    "next": [
+      "pretrain_D1_equip_bright",
+      "pretrain_D1_equip_cancel"
+    ]
+  },
+  "pretrain_D1_equip_bright": {
+    "recognition": "ColorMatch",
+    "lower": [
+      110,
+      185,
+      240
+    ],
+    "upper": [
+      170,
+      235,
+      255
+    ],
+    "roi": [
+      960,
+      600,
+      250,
+      35
+    ],
+    "timeout": 2500,
+    "action": "Click",
+    "target": [
+      1121,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1500,
+    "next": [
+      "pretrain_D1_equip_done"
+    ]
+  },
+  "pretrain_D1_equip_cancel": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      194,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D1_equip_done"
+    ]
+  },
+  "pretrain_D1_equip_done": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_battle_start"
+    ]
+  },
+  "pretrain_D2_entry": {
+    "next": [
+      "pretrain_D2_nav_check",
+      "pretrain_D2_nav_adventure"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_D2_open": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D2_dialog"
+    ]
+  },
+  "pretrain_D2_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D2_tab"
+    ]
+  },
+  "pretrain_D2_tab": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      588,
+      202,
+      2,
+      2
+    ],
+    "post_delay": 900,
+    "next": [
+      "pretrain_D2_swipe1"
+    ]
+  },
+  "pretrain_D2_swipe1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      639,
+      519,
+      2,
+      2
+    ],
+    "end": [
+      639,
+      299,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D2_phase4"
+    ]
+  },
+  "pretrain_D2_phase4": {
+    "recognition": "OCR",
+    "expected": "第4阶段",
+    "roi": [
+      340,
+      240,
+      620,
+      330
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      125,
+      -32,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D2_detail_challenge"
+    ]
+  },
+  "pretrain_D2_detail_challenge": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "start.png"
+    ],
+    "threshold": 0.86,
+    "roi": [
+      1000,
+      560,
+      230,
+      100
+    ],
+    "timeout": 15000,
+    "action": "Click",
+    "post_delay": 2500,
+    "next": [
+      "pretrain_D2_team_ready"
+    ]
+  },
+  "pretrain_D2_team_ready": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 20000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D2_open_presets"
+    ]
+  },
+  "pretrain_D2_open_presets": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      121,
+      2,
+      2
+    ],
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D2_presets_ready"
+    ]
+  },
+  "pretrain_D2_presets_ready": {
+    "recognition": "OCR",
+    "expected": "我的队伍一览",
+    "roi": [
+      420,
+      20,
+      440,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D2_group5"
+    ]
+  },
+  "pretrain_D2_group5": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      917,
+      109,
+      2,
+      2
+    ],
+    "post_delay": 800,
+    "next": [
+      "pretrain_D2_find_team"
+    ]
+  },
+  "pretrain_D2_find_team": {
+    "recognition": "OCR",
+    "expected": "D2",
+    "roi": [
+      40,
+      150,
+      170,
+      450
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      968,
+      19,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D2_after_recall"
+    ]
+  },
+  "pretrain_D2_after_recall": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 15000,
+    "action": "DoNothing",
+    "post_delay": 900,
+    "next": [
+      "pretrain_D2_has_empty",
+      "pretrain_D2_full_go"
+    ]
+  },
+  "pretrain_D2_has_empty": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_empty_slot.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      40,
+      520,
+      220,
+      160
+    ],
+    "timeout": 2500,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D2_wait_filled"
+    ]
+  },
+  "pretrain_D2_wait_filled": {
+    "recognition": "OCR",
+    "expected": "支援",
+    "roi": [
+      40,
+      540,
+      780,
+      140
+    ],
+    "timeout": 90000,
+    "rate_limit": 300,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D2_equip_btn"
+    ]
+  },
+  "pretrain_D2_full_go": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D2_equip_btn"
+    ]
+  },
+  "pretrain_D2_equip_btn": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      809,
+      601,
+      2,
+      2
+    ],
+    "post_delay": 1400,
+    "next": [
+      "pretrain_D2_equip_dialog"
+    ]
+  },
+  "pretrain_D2_equip_dialog": {
+    "recognition": "OCR",
+    "expected": "特别装备设定",
+    "roi": [
+      440,
+      20,
+      400,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D2_auto_equip"
+    ]
+  },
+  "pretrain_D2_auto_equip": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      817,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D2_auto_dialog"
+    ]
+  },
+  "pretrain_D2_auto_dialog": {
+    "recognition": "OCR",
+    "expected": "自动特别装备设定",
+    "roi": [
+      400,
+      20,
+      480,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D2_auto_confirm"
+    ]
+  },
+  "pretrain_D2_auto_confirm": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 2200,
+    "next": [
+      "pretrain_D2_equip_bright",
+      "pretrain_D2_equip_cancel"
+    ]
+  },
+  "pretrain_D2_equip_bright": {
+    "recognition": "ColorMatch",
+    "lower": [
+      110,
+      185,
+      240
+    ],
+    "upper": [
+      170,
+      235,
+      255
+    ],
+    "roi": [
+      960,
+      600,
+      250,
+      35
+    ],
+    "timeout": 2500,
+    "action": "Click",
+    "target": [
+      1121,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1500,
+    "next": [
+      "pretrain_D2_equip_done"
+    ]
+  },
+  "pretrain_D2_equip_cancel": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      194,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D2_equip_done"
+    ]
+  },
+  "pretrain_D2_equip_done": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_battle_start"
+    ]
+  },
+  "pretrain_D3_entry": {
+    "next": [
+      "pretrain_D3_nav_check",
+      "pretrain_D3_nav_adventure"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_D3_open": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D3_dialog"
+    ]
+  },
+  "pretrain_D3_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D3_tab"
+    ]
+  },
+  "pretrain_D3_tab": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      691,
+      202,
+      2,
+      2
+    ],
+    "post_delay": 900,
+    "next": [
+      "pretrain_D3_swipe1"
+    ]
+  },
+  "pretrain_D3_swipe1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      639,
+      519,
+      2,
+      2
+    ],
+    "end": [
+      639,
+      299,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D3_phase4"
+    ]
+  },
+  "pretrain_D3_phase4": {
+    "recognition": "OCR",
+    "expected": "第4阶段",
+    "roi": [
+      340,
+      240,
+      620,
+      330
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      125,
+      -32,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D3_detail_challenge"
+    ]
+  },
+  "pretrain_D3_detail_challenge": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "start.png"
+    ],
+    "threshold": 0.86,
+    "roi": [
+      1000,
+      560,
+      230,
+      100
+    ],
+    "timeout": 15000,
+    "action": "Click",
+    "post_delay": 2500,
+    "next": [
+      "pretrain_D3_team_ready"
+    ]
+  },
+  "pretrain_D3_team_ready": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 20000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D3_open_presets"
+    ]
+  },
+  "pretrain_D3_open_presets": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      121,
+      2,
+      2
+    ],
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D3_presets_ready"
+    ]
+  },
+  "pretrain_D3_presets_ready": {
+    "recognition": "OCR",
+    "expected": "我的队伍一览",
+    "roi": [
+      420,
+      20,
+      440,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D3_group5"
+    ]
+  },
+  "pretrain_D3_group5": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      917,
+      109,
+      2,
+      2
+    ],
+    "post_delay": 800,
+    "next": [
+      "pretrain_D3_scroll1"
+    ]
+  },
+  "pretrain_D3_scroll1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      349,
+      479,
+      2,
+      2
+    ],
+    "end": [
+      349,
+      229,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D3_find_team"
+    ]
+  },
+  "pretrain_D3_find_team": {
+    "recognition": "OCR",
+    "expected": "D3",
+    "roi": [
+      40,
+      150,
+      170,
+      450
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      968,
+      19,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D3_after_recall"
+    ]
+  },
+  "pretrain_D3_after_recall": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 15000,
+    "action": "DoNothing",
+    "post_delay": 900,
+    "next": [
+      "pretrain_D3_has_empty",
+      "pretrain_D3_full_go"
+    ]
+  },
+  "pretrain_D3_has_empty": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_empty_slot.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      40,
+      520,
+      220,
+      160
+    ],
+    "timeout": 2500,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D3_wait_filled"
+    ]
+  },
+  "pretrain_D3_wait_filled": {
+    "recognition": "OCR",
+    "expected": "支援",
+    "roi": [
+      40,
+      540,
+      780,
+      140
+    ],
+    "timeout": 90000,
+    "rate_limit": 300,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D3_equip_btn"
+    ]
+  },
+  "pretrain_D3_full_go": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D3_equip_btn"
+    ]
+  },
+  "pretrain_D3_equip_btn": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      809,
+      601,
+      2,
+      2
+    ],
+    "post_delay": 1400,
+    "next": [
+      "pretrain_D3_equip_dialog"
+    ]
+  },
+  "pretrain_D3_equip_dialog": {
+    "recognition": "OCR",
+    "expected": "特别装备设定",
+    "roi": [
+      440,
+      20,
+      400,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D3_auto_equip"
+    ]
+  },
+  "pretrain_D3_auto_equip": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      817,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D3_auto_dialog"
+    ]
+  },
+  "pretrain_D3_auto_dialog": {
+    "recognition": "OCR",
+    "expected": "自动特别装备设定",
+    "roi": [
+      400,
+      20,
+      480,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D3_auto_confirm"
+    ]
+  },
+  "pretrain_D3_auto_confirm": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 2200,
+    "next": [
+      "pretrain_D3_equip_bright",
+      "pretrain_D3_equip_cancel"
+    ]
+  },
+  "pretrain_D3_equip_bright": {
+    "recognition": "ColorMatch",
+    "lower": [
+      110,
+      185,
+      240
+    ],
+    "upper": [
+      170,
+      235,
+      255
+    ],
+    "roi": [
+      960,
+      600,
+      250,
+      35
+    ],
+    "timeout": 2500,
+    "action": "Click",
+    "target": [
+      1121,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1500,
+    "next": [
+      "pretrain_D3_equip_done"
+    ]
+  },
+  "pretrain_D3_equip_cancel": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      194,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D3_equip_done"
+    ]
+  },
+  "pretrain_D3_equip_done": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_battle_start"
+    ]
+  },
+  "pretrain_D4_entry": {
+    "next": [
+      "pretrain_D4_nav_check",
+      "pretrain_D4_nav_adventure"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_D4_open": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D4_dialog"
+    ]
+  },
+  "pretrain_D4_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D4_tab"
+    ]
+  },
+  "pretrain_D4_tab": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      794,
+      202,
+      2,
+      2
+    ],
+    "post_delay": 900,
+    "next": [
+      "pretrain_D4_swipe1"
+    ]
+  },
+  "pretrain_D4_swipe1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      639,
+      519,
+      2,
+      2
+    ],
+    "end": [
+      639,
+      299,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D4_phase4"
+    ]
+  },
+  "pretrain_D4_phase4": {
+    "recognition": "OCR",
+    "expected": "第4阶段",
+    "roi": [
+      340,
+      240,
+      620,
+      330
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      125,
+      -32,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D4_detail_challenge"
+    ]
+  },
+  "pretrain_D4_detail_challenge": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "start.png"
+    ],
+    "threshold": 0.86,
+    "roi": [
+      1000,
+      560,
+      230,
+      100
+    ],
+    "timeout": 15000,
+    "action": "Click",
+    "post_delay": 2500,
+    "next": [
+      "pretrain_D4_team_ready"
+    ]
+  },
+  "pretrain_D4_team_ready": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 20000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D4_open_presets"
+    ]
+  },
+  "pretrain_D4_open_presets": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      121,
+      2,
+      2
+    ],
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D4_presets_ready"
+    ]
+  },
+  "pretrain_D4_presets_ready": {
+    "recognition": "OCR",
+    "expected": "我的队伍一览",
+    "roi": [
+      420,
+      20,
+      440,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D4_group5"
+    ]
+  },
+  "pretrain_D4_group5": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      917,
+      109,
+      2,
+      2
+    ],
+    "post_delay": 800,
+    "next": [
+      "pretrain_D4_scroll1"
+    ]
+  },
+  "pretrain_D4_scroll1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      349,
+      479,
+      2,
+      2
+    ],
+    "end": [
+      349,
+      229,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D4_find_team"
+    ]
+  },
+  "pretrain_D4_find_team": {
+    "recognition": "OCR",
+    "expected": "D4",
+    "roi": [
+      40,
+      150,
+      170,
+      450
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      968,
+      19,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D4_after_recall"
+    ]
+  },
+  "pretrain_D4_after_recall": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 15000,
+    "action": "DoNothing",
+    "post_delay": 900,
+    "next": [
+      "pretrain_D4_has_empty",
+      "pretrain_D4_full_go"
+    ]
+  },
+  "pretrain_D4_has_empty": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_empty_slot.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      40,
+      520,
+      220,
+      160
+    ],
+    "timeout": 2500,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D4_wait_filled"
+    ]
+  },
+  "pretrain_D4_wait_filled": {
+    "recognition": "OCR",
+    "expected": "支援",
+    "roi": [
+      40,
+      540,
+      780,
+      140
+    ],
+    "timeout": 90000,
+    "rate_limit": 300,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D4_equip_btn"
+    ]
+  },
+  "pretrain_D4_full_go": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D4_equip_btn"
+    ]
+  },
+  "pretrain_D4_equip_btn": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      809,
+      601,
+      2,
+      2
+    ],
+    "post_delay": 1400,
+    "next": [
+      "pretrain_D4_equip_dialog"
+    ]
+  },
+  "pretrain_D4_equip_dialog": {
+    "recognition": "OCR",
+    "expected": "特别装备设定",
+    "roi": [
+      440,
+      20,
+      400,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D4_auto_equip"
+    ]
+  },
+  "pretrain_D4_auto_equip": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      817,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D4_auto_dialog"
+    ]
+  },
+  "pretrain_D4_auto_dialog": {
+    "recognition": "OCR",
+    "expected": "自动特别装备设定",
+    "roi": [
+      400,
+      20,
+      480,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D4_auto_confirm"
+    ]
+  },
+  "pretrain_D4_auto_confirm": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 2200,
+    "next": [
+      "pretrain_D4_equip_bright",
+      "pretrain_D4_equip_cancel"
+    ]
+  },
+  "pretrain_D4_equip_bright": {
+    "recognition": "ColorMatch",
+    "lower": [
+      110,
+      185,
+      240
+    ],
+    "upper": [
+      170,
+      235,
+      255
+    ],
+    "roi": [
+      960,
+      600,
+      250,
+      35
+    ],
+    "timeout": 2500,
+    "action": "Click",
+    "target": [
+      1121,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1500,
+    "next": [
+      "pretrain_D4_equip_done"
+    ]
+  },
+  "pretrain_D4_equip_cancel": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      194,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D4_equip_done"
+    ]
+  },
+  "pretrain_D4_equip_done": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_battle_start"
+    ]
+  },
+  "pretrain_D5_entry": {
+    "next": [
+      "pretrain_D5_nav_check",
+      "pretrain_D5_nav_adventure"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_D5_open": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D5_dialog"
+    ]
+  },
+  "pretrain_D5_dialog": {
+    "recognition": "OCR",
+    "expected": "训练模式",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D5_tab"
+    ]
+  },
+  "pretrain_D5_tab": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      898,
+      202,
+      2,
+      2
+    ],
+    "post_delay": 900,
+    "next": [
+      "pretrain_D5_swipe1"
+    ]
+  },
+  "pretrain_D5_swipe1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      639,
+      519,
+      2,
+      2
+    ],
+    "end": [
+      639,
+      299,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D5_phase4"
+    ]
+  },
+  "pretrain_D5_phase4": {
+    "recognition": "OCR",
+    "expected": "第4阶段",
+    "roi": [
+      340,
+      240,
+      620,
+      330
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      125,
+      -32,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D5_detail_challenge"
+    ]
+  },
+  "pretrain_D5_detail_challenge": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "start.png"
+    ],
+    "threshold": 0.86,
+    "roi": [
+      1000,
+      560,
+      230,
+      100
+    ],
+    "timeout": 15000,
+    "action": "Click",
+    "post_delay": 2500,
+    "next": [
+      "pretrain_D5_team_ready"
+    ]
+  },
+  "pretrain_D5_team_ready": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 20000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D5_open_presets"
+    ]
+  },
+  "pretrain_D5_open_presets": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      121,
+      2,
+      2
+    ],
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D5_presets_ready"
+    ]
+  },
+  "pretrain_D5_presets_ready": {
+    "recognition": "OCR",
+    "expected": "我的队伍一览",
+    "roi": [
+      420,
+      20,
+      440,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 250,
+    "next": [
+      "pretrain_D5_group5"
+    ]
+  },
+  "pretrain_D5_group5": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      917,
+      109,
+      2,
+      2
+    ],
+    "post_delay": 800,
+    "next": [
+      "pretrain_D5_scroll1"
+    ]
+  },
+  "pretrain_D5_scroll1": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      349,
+      479,
+      2,
+      2
+    ],
+    "end": [
+      349,
+      229,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D5_scroll2"
+    ]
+  },
+  "pretrain_D5_scroll2": {
+    "recognition": "DirectHit",
+    "action": "Swipe",
+    "begin": [
+      349,
+      479,
+      2,
+      2
+    ],
+    "end": [
+      349,
+      229,
+      2,
+      2
+    ],
+    "duration": 800,
+    "post_delay": 1300,
+    "next": [
+      "pretrain_D5_find_team"
+    ]
+  },
+  "pretrain_D5_find_team": {
+    "recognition": "OCR",
+    "expected": "D5",
+    "roi": [
+      40,
+      150,
+      170,
+      450
+    ],
+    "timeout": 5000,
+    "action": "Click",
+    "target_offset": [
+      968,
+      19,
+      0,
+      0
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D5_after_recall"
+    ]
+  },
+  "pretrain_D5_after_recall": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 15000,
+    "action": "DoNothing",
+    "post_delay": 900,
+    "next": [
+      "pretrain_D5_has_empty",
+      "pretrain_D5_full_go"
+    ]
+  },
+  "pretrain_D5_has_empty": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_empty_slot.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      40,
+      520,
+      220,
+      160
+    ],
+    "timeout": 2500,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D5_wait_filled"
+    ]
+  },
+  "pretrain_D5_wait_filled": {
+    "recognition": "OCR",
+    "expected": "支援",
+    "roi": [
+      40,
+      540,
+      780,
+      140
+    ],
+    "timeout": 90000,
+    "rate_limit": 300,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D5_equip_btn"
+    ]
+  },
+  "pretrain_D5_full_go": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "pretrain_D5_equip_btn"
+    ]
+  },
+  "pretrain_D5_equip_btn": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      809,
+      601,
+      2,
+      2
+    ],
+    "post_delay": 1400,
+    "next": [
+      "pretrain_D5_equip_dialog"
+    ]
+  },
+  "pretrain_D5_equip_dialog": {
+    "recognition": "OCR",
+    "expected": "特别装备设定",
+    "roi": [
+      440,
+      20,
+      400,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D5_auto_equip"
+    ]
+  },
+  "pretrain_D5_auto_equip": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      817,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D5_auto_dialog"
+    ]
+  },
+  "pretrain_D5_auto_dialog": {
+    "recognition": "OCR",
+    "expected": "自动特别装备设定",
+    "roi": [
+      400,
+      20,
+      480,
+      70
+    ],
+    "timeout": 8000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D5_auto_confirm"
+    ]
+  },
+  "pretrain_D5_auto_confirm": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      784,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 2200,
+    "next": [
+      "pretrain_D5_equip_bright",
+      "pretrain_D5_equip_cancel"
+    ]
+  },
+  "pretrain_D5_equip_bright": {
+    "recognition": "ColorMatch",
+    "lower": [
+      110,
+      185,
+      240
+    ],
+    "upper": [
+      170,
+      235,
+      255
+    ],
+    "roi": [
+      960,
+      600,
+      250,
+      35
+    ],
+    "timeout": 2500,
+    "action": "Click",
+    "target": [
+      1121,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1500,
+    "next": [
+      "pretrain_D5_equip_done"
+    ]
+  },
+  "pretrain_D5_equip_cancel": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      194,
+      642,
+      2,
+      2
+    ],
+    "post_delay": 1200,
+    "next": [
+      "pretrain_D5_equip_done"
+    ]
+  },
+  "pretrain_D5_equip_done": {
+    "recognition": "OCR",
+    "expected": "队伍编组",
+    "roi": [
+      480,
+      20,
+      320,
+      70
+    ],
+    "timeout": 10000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_battle_start"
+    ]
+  },
+  "pretrain_final_battle_start": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1119,
+      604,
+      2,
+      2
+    ],
+    "post_delay": 200,
+    "next": [
+      "pretrain_final_wait_menu"
+    ],
+    "rate_limit": 100
+  },
+  "pretrain_final_wait_menu": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "menu.png"
+    ],
+    "threshold": 0.9,
+    "roi": [
+      1130,
+      0,
+      150,
+      80
+    ],
+    "timeout": 30000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 0,
+    "next": [
+      "pretrain_final_click_menu"
+    ]
+  },
+  "pretrain_final_pause": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "fh.png"
+    ],
+    "threshold": 0.88,
+    "roi": [
+      380,
+      540,
+      140,
+      90
+    ],
+    "timeout": 600,
+    "rate_limit": 100,
+    "action": "DoNothing"
+  },
+  "pretrain_final_click_menu": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      34,
+      2,
+      2
+    ],
+    "post_delay": 100,
+    "rate_limit": 100,
+    "next": [
+      "pretrain_final_pause",
+      "pretrain_final_click_menu_b"
+    ]
+  },
+  "pretrain_final_click_menu_b": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1199,
+      34,
+      2,
+      2
+    ],
+    "post_delay": 100,
+    "rate_limit": 100,
+    "next": [
+      "pretrain_final_pause",
+      "pretrain_final_click_menu"
+    ]
+  },
+  "pretrain_D1_nav_check": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "pretrain_D1_open"
+    ]
+  },
+  "pretrain_D1_nav_adventure": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      718,
+      672,
+      4,
+      4
+    ],
+    "post_delay": 1600,
+    "next": [
+      "pretrain_D1_nav_team"
+    ]
+  },
+  "pretrain_D1_nav_team": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1171,
+      383,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D1_nav_ready"
+    ]
+  },
+  "pretrain_D1_nav_ready": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 8000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D1_open"
+    ]
+  },
+  "pretrain_D2_nav_check": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "pretrain_D2_open"
+    ]
+  },
+  "pretrain_D2_nav_adventure": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      718,
+      672,
+      4,
+      4
+    ],
+    "post_delay": 1600,
+    "next": [
+      "pretrain_D2_nav_team"
+    ]
+  },
+  "pretrain_D2_nav_team": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1171,
+      383,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D2_nav_ready"
+    ]
+  },
+  "pretrain_D2_nav_ready": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 8000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D2_open"
+    ]
+  },
+  "pretrain_D3_nav_check": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "pretrain_D3_open"
+    ]
+  },
+  "pretrain_D3_nav_adventure": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      718,
+      672,
+      4,
+      4
+    ],
+    "post_delay": 1600,
+    "next": [
+      "pretrain_D3_nav_team"
+    ]
+  },
+  "pretrain_D3_nav_team": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1171,
+      383,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D3_nav_ready"
+    ]
+  },
+  "pretrain_D3_nav_ready": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 8000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D3_open"
+    ]
+  },
+  "pretrain_D4_nav_check": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "pretrain_D4_open"
+    ]
+  },
+  "pretrain_D4_nav_adventure": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      718,
+      672,
+      4,
+      4
+    ],
+    "post_delay": 1600,
+    "next": [
+      "pretrain_D4_nav_team"
+    ]
+  },
+  "pretrain_D4_nav_team": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1171,
+      383,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D4_nav_ready"
+    ]
+  },
+  "pretrain_D4_nav_ready": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 8000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D4_open"
+    ]
+  },
+  "pretrain_D5_nav_check": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 700,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "pretrain_D5_open"
+    ]
+  },
+  "pretrain_D5_nav_adventure": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      718,
+      672,
+      4,
+      4
+    ],
+    "post_delay": 1600,
+    "next": [
+      "pretrain_D5_nav_team"
+    ]
+  },
+  "pretrain_D5_nav_team": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1171,
+      383,
+      4,
+      4
+    ],
+    "post_delay": 1800,
+    "next": [
+      "pretrain_D5_nav_ready"
+    ]
+  },
+  "pretrain_D5_nav_ready": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "pre_train_mode.png"
+    ],
+    "threshold": 0.96,
+    "roi": [
+      0,
+      480,
+      240,
+      240
+    ],
+    "timeout": 8000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "pretrain_D5_open"
+    ]
+  }
+}

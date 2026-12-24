@@ -24,10 +24,10 @@ from PyQt5.QtCore import (QEvent, QPoint, QRect, QSize, Qt, QThread, QTimer,
                           QUrl, pyqtSignal)
 from PyQt5.QtGui import (QColor, QDesktopServices, QFontMetrics, QImage, QIntValidator,
                          QPixmap, QTextCharFormat, QTextCursor)
-from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox,
-                             QFrame, QHBoxLayout, QInputDialog, QLabel, QLayout,
-                             QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-                             QPlainTextEdit, QPushButton, QScrollArea,
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox,
+                             QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel,
+                             QLayout, QLineEdit, QListWidget, QListWidgetItem,
+                             QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                              QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout,
                              QWidget)
 
@@ -40,6 +40,10 @@ import session as session_mod
 # 只取字母后的第一位 1~5（如 D252506w 属于 D2、D434616w 属于 D4）
 _BOSS_RE = re.compile(r"^\s*(?:通用版)?\s*(?:\d{5})?\s*[A-Za-z]*?([1-5])")
 _BOSS_ORDER = ("D1", "D2", "D3", "D4", "D5", "其他")
+
+# 派发前截图耗时检测：取 3 次中位数，超过阈值弹确认框（避免影响打轴时机）
+SHOT_SAMPLES = 3
+SHOT_MS_WARN = 200
 
 _QSS = """
 QWidget#cockpitRoot {
@@ -264,6 +268,10 @@ QLabel#deviceTask {
 QLabel#deviceMeta {
     font-size: 11px;
     color: #667085;
+}
+QLabel#deviceMeta[alert="true"] {
+    color: #b42318;
+    font-weight: 600;
 }
 QLabel#statusDot {
     background: #98a2b3;
@@ -820,11 +828,23 @@ class DeviceCard(QFrame):
         else:
             self.task_label.setText("尚未连接")
 
-        bits = []
-        bits.append(f"完成 {s.done_count} · 失败 {s.fail_count}")
-        self.queue_label.setText(" · ".join(bits))
+        if s.shot_ms is None:
+            shot_text = "截图 —"
+            shot_tip = "未检测（派发前自动检测）"
+            slow = False
+        else:
+            slow = s.shot_ms > SHOT_MS_WARN
+            shot_text = f"截图 {s.shot_ms}ms" + ("（偏慢）" if slow else "")
+            samples = " / ".join(str(v) for v in s.shot_samples)
+            shot_tip = (f"{s.shot_ms}ms（{len(s.shot_samples)} 次：{samples} ms）"
+                        if samples else f"{s.shot_ms}ms")
+            if slow:
+                shot_tip += f"\n超过提示阈值 {SHOT_MS_WARN}ms"
+        self.queue_label.setText(shot_text)
+        self.queue_label.setProperty("alert", "true" if slow else "false")
+        _repolish(self.queue_label)
         self.stop_button.setVisible(bool(s.current))
-        self.setToolTip(f"ADB：{s.address}")
+        self.setToolTip(f"ADB：{s.address}\n截图耗时：{shot_tip}")
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -1134,6 +1154,8 @@ class CockpitWindow(QWidget):
         stats.setSpacing(8)
         self.detail_done_value = self._add_stat(stats, "完成")
         self.detail_fail_value = self._add_stat(stats, "失败")
+        self.detail_shot_value = self._add_stat(stats, "截图(ms)")
+        self.detail_shot_value.setText("—")
         layout.addLayout(stats)
 
         self.device_stop_button = QPushButton("停止当前设备")
@@ -1481,6 +1503,9 @@ class CockpitWindow(QWidget):
             self.detail_fail_value.setText("0")
             self.detail_fail_value.setProperty("alert", "false")
             _repolish(self.detail_fail_value)
+            self.detail_shot_value.setText("—")
+            self.detail_shot_value.setProperty("alert", "false")
+            _repolish(self.detail_shot_value)
             self.device_stop_button.setEnabled(False)
             return
 
@@ -1498,6 +1523,13 @@ class CockpitWindow(QWidget):
         self.detail_fail_value.setProperty(
             "alert", "true" if s.fail_count else "false")
         _repolish(self.detail_fail_value)
+        self.detail_shot_value.setText(
+            str(s.shot_ms) if s.shot_ms is not None else "—")
+        self.detail_shot_value.setProperty(
+            "alert",
+            "true" if (s.shot_ms is not None and s.shot_ms > SHOT_MS_WARN)
+            else "false")
+        _repolish(self.detail_shot_value)
         self.device_stop_button.setEnabled(bool(s.current))
 
     # ============================================================ 轴列表
@@ -1675,6 +1707,56 @@ class CockpitWindow(QWidget):
                 "请选择要派发的轴" if sess else "请选择设备与轴")
             self.dispatch_button.setEnabled(False)
 
+    def _probe_before_dispatch(self, sess, is_atl=False):
+        """派发前实测截图耗时，结果写入设备卡/详情。
+
+        原生轴（Maa 截图识别）失败或过慢会被拦下；ATL 轴走内存帧、不依赖
+        截图，检测结果只作展示，失败/过慢不阻止派发。
+        """
+        self._set_status(f"{sess.name}：正在检测截图耗时…", "idle")
+        self.dispatch_button.setEnabled(False)
+        QApplication.processEvents()
+        error = None
+        median = None
+        samples = ()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            median, samples = sess.probe_screencap(
+                samples=SHOT_SAMPLES,
+                log=lambda message: self.append_log(sess, message))
+        except runner.RunnerError as exc:
+            error = ("失败", str(exc))
+        except Exception as exc:              # noqa: BLE001
+            error = ("异常", f"{type(exc).__name__}: {exc}")
+        finally:
+            QApplication.restoreOverrideCursor()
+            self._update_dispatch_state()
+
+        if error is not None:
+            kind, detail = error
+            self.append_log(sess, f"派发前截图检测{kind}：{detail}")
+            if is_atl:
+                self.append_log(sess, "ATL 轴不依赖截图，继续派发")
+                self._set_status(f"{sess.name} 截图检测{kind}（ATL 继续）", "idle")
+                return True
+            self._set_status(f"{sess.name} 截图检测{kind}，未派发", "error")
+            QMessageBox.warning(
+                self, "派发前检测",
+                f"{sess.name} 截图检测{kind}：\n{detail}\n\n本次未派发。")
+            return False
+
+        sample_text = " / ".join(str(value) for value in samples)
+        self.append_log(
+            sess, f"截图耗时：{median}ms（{len(samples)} 次：{sample_text} ms）")
+        if not is_atl and median > SHOT_MS_WARN:
+            self.append_log(
+                sess, f"截图耗时偏慢：{median}ms（阈值 {SHOT_MS_WARN}ms）")
+            self._set_status(
+                f"{sess.name} 截图耗时 {median}ms（偏慢，仅标红不拦截）", "idle")
+            return True
+        self._set_status(f"{sess.name} 截图耗时 {median}ms，准备派发", "idle")
+        return True
+
     def dispatch_selected(self):
         item = self.axis_list.currentItem()
         if item is None or not item.data(Qt.UserRole + 1):
@@ -1712,7 +1794,11 @@ class CockpitWindow(QWidget):
                     return
             remaining_label = f"余刀剩余时间 {remaining_seconds} 秒"
 
-        if isinstance(entry, atl.AtlAxis):
+        is_atl = isinstance(entry, atl.AtlAxis)
+        if not self._probe_before_dispatch(sess, is_atl=is_atl):
+            return
+
+        if is_atl:
             def _atl_overrides():
                 overrides = dict(sess.atl_overrides)
                 if remaining_seconds is not None:
@@ -1751,6 +1837,7 @@ class CockpitWindow(QWidget):
             started = sess.dispatch(name, entry, request=request)
         else:
             pipeline_override = None
+            verify_plan = None
             kind = _maa_axis_kind(self.base_dir, entry)
             if kind in ("set", "ub"):
                 try:
@@ -1761,6 +1848,9 @@ class CockpitWindow(QWidget):
                             self.base_dir, name, entry)
                     pipeline_override = pipeline.runtime_override(
                         self.base_dir, name, entry, target)
+                    verify_plan = pipeline.verification_plan(
+                        self.base_dir, name, entry, target,
+                        nodes=pipeline_override)
                 except ValueError as exc:
                     QMessageBox.warning(self, "余刀剩余时间", str(exc))
                     return
@@ -1768,7 +1858,9 @@ class CockpitWindow(QWidget):
                     self.append_log(sess, f"应用余刀剩余时间失败：{exc}")
                     self._set_status("应用余刀剩余时间失败", "error")
                     return
-            started = sess.dispatch(name, entry, pipeline_override=pipeline_override)
+            started = sess.dispatch(
+                name, entry, pipeline_override=pipeline_override,
+                verify_plan=verify_plan)
         if not started:
             self.append_log(sess, f"设备正在运行中，未排队：{name}")
             self._set_status(f"{sess.name} 正在运行，等当前轴结束再派发", "running")

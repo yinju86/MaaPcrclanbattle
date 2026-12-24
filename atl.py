@@ -39,6 +39,7 @@ _FRAME_PROGRESS_RE = re.compile(r"^rFrame\s*=\s*\d+")
 _FRAME_LINE_RE = re.compile(
     r"^rFrame\s*=\s*(\d+)\s*,\s*lFrame\s*=\s*([-+0-9.eE]+)\s*,\s*lTime\s*=\s*([-+0-9.eE]+)")
 _MAX_RECONNECT_RETRIES = 2
+_ATL_CLICK_MARK = "ATL：@click"
 
 class AtlError(RuntimeError):
     pass
@@ -883,6 +884,10 @@ class _MinitouchProxy:
                           % (key, lframe, rframe), flush=True)
                 except Exception:
                     pass
+            try:
+                print("ATL：@click", flush=True)
+            except Exception:
+                pass
             return getattr(target, name)(*args, **kwargs)
 
         return wrapped
@@ -892,10 +897,11 @@ minitouch = _MinitouchProxy(minitouch)
 
 class _AttemptControl:
 
-    def __init__(self, log, node, auto_detect):
+    def __init__(self, log, node, auto_detect, on_click=None):
         self.log = log
         self.node = node
         self.auto_detect = auto_detect
+        self.on_click = on_click
         self.cap_val = None
         self.abort_reason = None
         self._lock = threading.Lock()
@@ -905,6 +911,13 @@ class _AttemptControl:
     def on_line(self, raw):
         text = _decode_line(raw)
         if not text:
+            return
+        if text == _ATL_CLICK_MARK or text.startswith(_ATL_CLICK_MARK + " "):
+            if self.on_click is not None:
+                try:
+                    self.on_click()
+                except Exception:
+                    pass
             return
         if _FRAME_PROGRESS_RE.match(text):
             match = _FRAME_LINE_RE.match(text)
@@ -1038,9 +1051,22 @@ def _follow_files_once(attempt_dir, ctrl, stop_event, log_path, stop_path,
     pending = b""
     stopped = False
     aborted = None
+    log_error = None
+
+    def read_done():
+        try:
+            text = done_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+        if not text:
+            return None
+        try:
+            return int(text)
+        except ValueError:
+            return None
 
     def drain():
-        nonlocal offset, pending
+        nonlocal offset, pending, log_error
         try:
             if not log_path.is_file():
                 return
@@ -1059,12 +1085,18 @@ def _follow_files_once(attempt_dir, ctrl, stop_event, log_path, stop_path,
                 line, pending = pending[:cut], pending[cut + 1:]
                 if line:
                     ctrl.on_line(line)
-        except OSError:
-            pass
+        except OSError as exc:
+            if log_error is None:
+                log_error = exc
+                try:
+                    ctrl.log(f"ATL：读取脚本日志失败：{exc}")
+                except Exception:
+                    pass
 
     while True:
         drain()
-        if done_path.is_file():
+        code = read_done()
+        if code is not None:
             break
         if stop_event.is_set():
             stopped = True
@@ -1088,9 +1120,7 @@ def _follow_files_once(attempt_dir, ctrl, stop_event, log_path, stop_path,
     drain()
     if pending:
         ctrl.on_line(pending)
-    try:
-        code = int(done_path.read_text(encoding="utf-8").strip() or "-1")
-    except (OSError, ValueError):
+    if code is None:
         code = -1
     return code, stopped, aborted
 
@@ -1115,10 +1145,22 @@ def _run_elevated_once(python_exe, script_path, root, inputs, ctrl,
         "abort": str(abort_path),
         "ready": str(attempt_dir / "ready"),
         "go": str(attempt_dir / "go"),
-        "env": {str(k): str(v) for k, v in (env_extra or {}).items()},
+        "env": {
+            "PYTHONDONTWRITEBYTECODE": "1",
+            **{str(k): str(v) for k, v in (env_extra or {}).items()},
+        },
         "done": str(done_path),
     }
     spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    try:
+        # 提权进程创建的文件默认归 Administrators 所有，普通权限的界面进程
+        # 读不到其中的 out.log / 退出码；先把这两个文件占位建好（属主是当前用户），
+        # 提权助手只做追加/写入，不改 ACL。
+        log_path.touch(exist_ok=True)
+        done_path.touch(exist_ok=True)
+    except OSError as exc:
+        ctrl.log(f"ATL 无法创建日志/退出标记文件：{exc}")
+        return -1, False, None
 
     shell32 = ctypes.windll.shell32
     shell32.ShellExecuteW.restype = ctypes.c_void_p
@@ -1187,6 +1229,46 @@ def _prepare_script(axis, port, tmp_dir, log):
     target.write_text(injected, encoding="utf-8")
     return target
 
+def _find_verify_resource(root):
+    """从 ATL 根目录向上找 resource/image/mfd.png（会战根下的 resource）。"""
+    cur = Path(root).resolve()
+    for _ in range(6):
+        if (cur / "resource" / "image" / "mfd.png").is_file():
+            return cur / "resource"
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def _adb_capture_png(request, root):
+    """ATL 核对截图：adb exec-out screencap -p -> RGB ndarray。"""
+    adb = _adb_for_device(request.device_address, root, request.adb_path)
+    serial = request.device_address
+    if ":" in serial:
+        _run_quiet([str(adb), "connect", serial], timeout=8)
+    try:
+        result = subprocess.run(
+            [str(adb), "-s", serial, "exec-out", "screencap", "-p"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3,
+            creationflags=_CREATE_NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("adb 截图超时")
+    if result.returncode != 0 or not result.stdout:
+        raise RuntimeError("adb 截图失败")
+    import verify as verify_mod
+    return verify_mod.decode_png(result.stdout)
+
+
+def _adb_tap_menu(request, root):
+    adb = _adb_for_device(request.device_address, root, request.adb_path)
+    serial = request.device_address
+    if ":" in serial:
+        _run_quiet([str(adb), "connect", serial], timeout=8)
+    _run_quiet([str(adb), "-s", serial, "shell", "input", "tap", "1197", "34"],
+               timeout=3)
+
+
 def run_axis(request, log=None, node=None, stop_event=None):
     log = log or (lambda _message: None)
     stop_event = stop_event or threading.Event()
@@ -1201,6 +1283,7 @@ def run_axis(request, log=None, node=None, stop_event=None):
     log(f"开始执行：{axis.name}（ATL）")
     tmp_dir = Path(tempfile.mkdtemp(prefix="maa_pcr_atl_"))
     probe = None
+    verifier = None
     monitor_stop = threading.Event()
     monitor_thread = None
     try:
@@ -1240,6 +1323,41 @@ def run_axis(request, log=None, node=None, stop_event=None):
             "ATL_ADDR_FILE": str(addr_file),
             "ATL_BOOT_DIR": str(tmp_dir),
         }
+
+        verifier = None
+        verify_failed = threading.Event()
+        try:
+            resource_root = _find_verify_resource(root)
+            if resource_root is None:
+                log("核对未启用：找不到 resource/image 模板")
+            else:
+                import verify as verify_mod
+                checker = verify_mod.get_checker(resource_root)
+
+                def _on_verify_fail(reason):
+                    verify_failed.set()
+                    stop_event.set()
+                    log(f"核对失败：{reason}，已按菜单并停止")
+                    try:
+                        _adb_tap_menu(request, root)
+                    except Exception as exc:      # noqa: BLE001
+                        log(f"ATL 核对失败后点击菜单出错：{exc}")
+
+                def _capture():
+                    return _adb_capture_png(request, root)
+
+                verifier = verify_mod.AxisVerifier(
+                    mode="double", checker=checker, capture=_capture,
+                    on_fail=_on_verify_fail, log=log)
+                log("核对已启用：出现双SET即按菜单并停止")
+        except Exception as exc:                  # noqa: BLE001
+            verifier = None
+            log(f"核对未启用：{type(exc).__name__}: {exc}")
+
+        def _on_click():
+            if verifier is not None:
+                verifier.notify_click()
+
         monitor_started = {"value": False}
 
         def _arm_monitor():
@@ -1278,7 +1396,7 @@ def run_axis(request, log=None, node=None, stop_event=None):
             log(f"ATL 参数：PID={pid_text} · minitouch={port} · "
                 f"总秒数={total_seconds} · 当前={current_seconds}")
             inputs = f"{pid_text}\n{total_seconds}\n{current_seconds}\n"
-            ctrl = _AttemptControl(log, node, False)
+            ctrl = _AttemptControl(log, node, False, on_click=_on_click)
             if is_admin():
                 _arm_monitor()
                 code, stopped, aborted = _run_direct_once(
@@ -1291,7 +1409,10 @@ def run_axis(request, log=None, node=None, stop_event=None):
                     attempt_dir, on_ready=_arm_monitor, env_extra=env_extra)
 
             if stopped:
-                log(f"已停止：{axis.name}（ATL）")
+                if verify_failed.is_set():
+                    log(f"执行失败：{axis.name}（ATL，核对未通过）")
+                else:
+                    log(f"已停止：{axis.name}（ATL）")
                 return False
 
             if aborted == "10061":
@@ -1324,6 +1445,11 @@ def run_axis(request, log=None, node=None, stop_event=None):
         log(f"ATL 执行异常：{type(exc).__name__}: {exc}")
         return False
     finally:
+        if verifier is not None:
+            try:
+                verifier.close()
+            except Exception:
+                pass
         monitor_stop.set()
         if monitor_thread is not None:
             monitor_thread.join(timeout=0.3)

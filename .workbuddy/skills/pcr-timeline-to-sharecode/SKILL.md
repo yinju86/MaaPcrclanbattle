@@ -1,6 +1,6 @@
 ---
 name: pcr-timeline-to-sharecode
-description: 把公主连结（PCR）会战的「轴」——截图、图片、表格或文字描述——转换成 MaaPcrclanbattle 可直接导入的分享码，或反向把分享码解成可读的轴表。当用户提到轴图/轴表/时间轴转分享码、求码、解码、核对轴、把 D1/D2/D3… 的轴录入工具时使用。
+description: 把公主连结（PCR）会战的「轴」——截图、图片、表格或文字描述——转换成 MaaPcrclanbattle 可直接导入的分享码，或反向把分享码解成可读的轴表；并指导生成后的实测（提示 #一键编队、切换设定、选 boss、派发轴、核对）。当用户提到轴图/轴表/时间轴转分享码、求码、解码、核对轴、把 D1/D2/D3… 的轴录入工具、测试生成的轴时使用。
 ---
 
 # PCR 轴表 ↔ 分享码
@@ -16,22 +16,29 @@ description: 把公主连结（PCR）会战的「轴」——截图、图片、�
 核心思路是**职责分离**：看图和抽取字段交给模型，编码和校验交给脚本。
 脚本在输出前会做语法/往返自检，不一致就直接报错退出，**不会产出错误的码**。
 
+除了编码，本 skill 也覆盖**生成后的实测流程**（Step 5/6）：提示用户用 `#一键编队` 切阵容，
+然后用仓库自带的 pipeline 完成 切换设定 → 选 boss → 派发轴 → 核对。
+
 ## 和本仓库的关系
 
 本 skill 随 MaaPcrclanbattle 仓库一起分发：
 仓库里在 `.workbuddy/skills/pcr-timeline-to-sharecode/`，
 Release 包里在解压目录的 `.workbuddy/skills/pcr-timeline-to-sharecode/`（由 `install.py` 复制）。
-它只负责「轴 ↔ 分享码」这一步，不依赖仓库代码，可以脱离仓库单独使用。
+「轴 ↔ 分享码」部分纯标准库、不依赖仓库代码，可以脱离仓库单独运行。
+「实测流程」（Step 6）需要仓库/安装目录里的资源与脚本：`resource/pipeline/` 下的
+`switch_type.json`、`pre_train.json`、`exit_battle.json`，以及 `interface.json` 里注册的轴
+和 `附魔包/` 下的 ATL 轴；用 `generator.exe` 的执行台或命令行接口派发，见仓库 README。
 
 编码规则与仓库的 `sharecode.py` / `pipeline.py` 完全一致。
-如果还需要**生成能被 MFAWPF 直接执行的脚本**（写 `resource/pipeline/*.json` 并注册到
-`interface.json`），用仓库的 `generator.exe` 命令行接口，见仓库 README 的「命令行接口」一节。
+如果还需要**生成能被 MaaFramework 执行的脚本**（写 `resource/pipeline/*.json` 并注册到
+`interface.json`），用 `generator.exe` 的 `import` 子命令或界面，见仓库 README 的「命令行接口」一节。
 
 ## 什么时候用
 
 - 用户发来一张轴图 / 轴表截图，要分享码（SET 或单UB）
 - 用户给了一个分享码，想知道它是什么轴（核对、排错）
 - 用户想把手写轴录入 MaaPcrclanbattle
+- 轴生成/录入后要实测：提示 `#一键编队` 阵容、切换设定类型、选 boss、派发对应轴、看核对
 
 ## 判断轴的类型
 
@@ -100,9 +107,75 @@ python scripts/axis_to_share.py --decode "码"         # 反解（自动识别�
   如与用户意图不符，让用户改文本重新生成
 
 核对无误再把码交给用户，并说明可以粘进 MaaPcrclanbattle 的分享码框直接还原。
+**过程中任何不确定（字段、角色、号位、boss 号、选哪条轴等）都直接提问，不要猜。**
+
+### Step 5 — 测试前先提示用户准备阵容（必须）
+
+生成的轴要拿去实测（训练模式 / 会战）前，**必须先提示用户**，不能自己直接开测：
+
+> 测试 {i} 号 boss 需要 `#一键编队 5 {i} D{i} {角色1} {角色2} {角色3} {角色4} {角色5}` 阵容（带空格）
+
+- `{i}` = 轴对应的 boss 号（D1→1 … D5→5），`D{i}` 是编组5里对应的队伍名
+- 后面 5 个参数是从轴图/轴表顶部读到的实际角色名，按 1→5 号位顺序依次写出（只读阵容，不做轴识别）
+- 命令所有参数之间都用空格分隔，不能漏
+- 例：图「D1-水蕾姆光裁天妹水银春电-…」→ 测试 1 号 boss 需要
+  `#一键编队 5 1 D1 水蕾姆 光裁 天妹 水银 春电`
+
+等用户明确点头确认阵容已切好后再继续 Step 6。
+
+### Step 6 — 实测流程（pipeline 驱动）
+
+开始前确认游戏停在**主菜单 / 我的主页**（底部有导航栏）。如果当前停在战斗暂停层，
+先跑 `exit_battle_entry`（`resource/pipeline/exit_battle.json`）退出战斗回到主菜单。
+
+按下面顺序执行（全部走 pipeline，不要自己截图+手点界面）：
+
+1. **切换设定类型** — `resource/pipeline/switch_type.json`
+   - ATL / 单UB → entry `switch_enable_entry`（「发动连结爆发时解除连结爆发立即发动模式」选**开启**）
+   - 开关SET → entry `switch_disable_entry`（同一项选**关闭**）
+   - 自动完成：主菜单/我的主页 → 设定 → 战斗标签 →（需要时展开）所有 → 核对/点对应单选框 → 校验 → 关闭对话框。
+2. **选 boss 进战斗到开局暂停** — `resource/pipeline/pre_train.json`
+   - entry `pretrain_D{i}_entry`（i = 1~5，对应第 i 号 boss / D{i}）
+   - 会自动从主菜单/我的主页走：冒险 → 团队战 → 训练模式 → 选第 i 只 boss → 第4阶段挑战 →
+     队伍编组 → 编组5 → 选 `D{i}` 呼出此编组 → 等支援补位 → 特别装备 → 战斗开始 → 点菜单暂停。
+3. **派发对应轴**
+   - **原生开关SET / 单UB 轴**（`interface.json` 里注册的任务，如 `D343218w`、`D535986w`）：
+     执行台派发，或 `generator.exe run --out <安装目录> --task <轴名>`。
+     派发后核对自动启用：开关SET 逐行对比 5 位 SET + auto；单UB 出现双 SET 视为异常 → 按菜单并停止。
+   - **ATL 轴**（`附魔包/*.py`，执行台按 ATL 轴派发）：
+     - 看暂停菜单的倍速按钮：ATL 需要 60 帧/关闭倍速，显示 **2倍速** 就先点一下切成 **1倍速**。
+     - 派发后等日志出现「脚本已就绪，请在模拟器中手动点击「返回」解除暂停」，再点暂停菜单的「返回」。
+     - 核对自动启用：出现双 SET 视为异常 → 用 adb 按菜单并停止。
+   - **倍速约定**：**开关SET 默认 2 倍速**（暂停菜单若显示 1倍速 就点一下切到 2倍速）；
+     **ATL / 单UB 用 1 倍速**（ATL 必须 60 帧/关闭倍速）。
+4. **打完记录伤害，结束测试** — 轴跑完后**不要点「放弃」**：在暂停层点「返回 / 继续」让战斗自然结束，
+   等结算画面出来，**记录伤害数字并回报**，然后结束测试。
+   - `resource/pipeline/exit_battle.json` 的 `exit_battle_entry`（放弃训练战斗回主菜单）只在需要中途放弃/重来时用，
+     **打完的轴不要用它**（会丢掉结算伤害）。
+
+**点击边界（硬规则）**：整个流程里允许手动点/确认的只有这些：
+- 暂停菜单的倍速确认（**开关SET = 2倍速，ATL/单UB = 1倍速**）
+- ATL 开局日志提示后的「返回」解除暂停
+- 轴打完后点「返回 / 继续」让战斗结束（**不要点「放弃」**）
+
+其他任何界面操作（打开设定、冒险、团队战、训练模式、选 boss、切换设定等）都必须由 pipeline 完成。
+**pipeline 走不通或需要手点/额外截图时，先修 pipeline（改 JSON/加节点/补模板），不要手点绕过去。**
+
+pipeline 可以用 MaaMCP 的 `run_pipeline(pipeline_path=..., entry=..., resource_path=...)`
+（`resource_path` 指向安装目录的 `resource` 或仓库的 `assets/resource`），
+或用 Python `runner.Runner(base_dir).run(entry)` 直接跑。
 
 ## 硬性约束
 
+- **任何不确定都直接向用户提问确认，不要猜、不要自行选默认**：例如队伍顺序/角色名不确定、
+  boss 号或队伍名对不上、轴图看不清、有多个同名/同 boss 的轴可选、帧数换算延时、
+  测试前选哪条轴等，都先问清楚再继续。
+- **测试前必须先提示用户「测试 {i} 号 boss 需要 `#一键编队 5 {i} D{i} {五个角色名}` 阵容（带空格）」，
+  等用户点头后再继续测试流程**
+- **测试流程里只有 暂停菜单倍速确认（开关SET=2倍速、ATL/单UB=1倍速）、ATL 的「返回」解除暂停、
+  打完后的「返回/继续」允许手动点；其他界面操作一律交给 pipeline，pipeline 有问题就修 pipeline，
+  不要手点或自己截图绕过去**
+- **开关SET 默认切到 2 倍速；所有测试轴打完不要点「放弃」，点「继续/返回」让战斗结束，记录伤害回报后结束测试**
 - SET 时间在 `001-059` / `100-130`，`124` 是开局专用值；单UB 时间为 `M:SS`
 - 触发角色必须能在 `# party:` 里找到，否则脚本报错
 - SET 五人状态串必须恰好 5 位（auto 由 `A` 列单独给）
@@ -135,3 +208,8 @@ python scripts/axis_to_share.py --decode "码"         # 反解（自动识别�
 
 ### references/axis-format.md
 字段映射规则、指令串语法、两种码各自的真机回归样本。
+
+### 仓库里的测试 pipeline（Step 6 用）
+- `resource/pipeline/switch_type.json`：`switch_enable_entry`（开启，ATL/单UB）/ `switch_disable_entry`（关闭，开关SET）
+- `resource/pipeline/pre_train.json`：`pretrain_D1_entry`~`pretrain_D5_entry`（从主菜单/我的主页/冒险页/团队战总览均可起）
+- `resource/pipeline/exit_battle.json`：`exit_battle_entry`（放弃训练战斗回主菜单）

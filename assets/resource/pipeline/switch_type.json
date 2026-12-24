@@ -1,0 +1,498 @@
+{
+  "switch_enable_entry": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "rate_limit": 100,
+    "next": [
+      "switch_enable_open_settings",
+      "switch_enable_click_mainmenu"
+    ]
+  },
+  "switch_enable_open_settings": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      60,
+      225,
+      280,
+      80
+    ],
+    "timeout": 1200,
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "switch_enable_settings_ready"
+    ]
+  },
+  "switch_enable_click_mainmenu": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1196,
+      664,
+      4,
+      4
+    ],
+    "post_delay": 1200,
+    "next": [
+      "switch_enable_mainmenu_ready"
+    ]
+  },
+  "switch_enable_mainmenu_ready": {
+    "recognition": "OCR",
+    "expected": "回到标题画面",
+    "roi": [
+      60,
+      515,
+      300,
+      90
+    ],
+    "timeout": 5000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "switch_enable_open_settings"
+    ]
+  },
+  "switch_enable_settings_ready": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      560,
+      25,
+      180,
+      60
+    ],
+    "timeout": 6000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "switch_enable_tab_battle"
+    ]
+  },
+  "switch_enable_tab_battle": {
+    "recognition": "OCR",
+    "expected": "战斗",
+    "roi": [
+      440,
+      90,
+      120,
+      50
+    ],
+    "timeout": 3000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_enable_option_check",
+      "switch_enable_click_all"
+    ]
+  },
+  "switch_enable_click_all": {
+    "recognition": "OCR",
+    "expected": "所有",
+    "roi": [
+      40,
+      170,
+      420,
+      90
+    ],
+    "timeout": 3000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_enable_option_wait"
+    ]
+  },
+  "switch_enable_option_check": {
+    "recognition": "OCR",
+    "expected": "解除连结爆发",
+    "roi": [
+      40,
+      430,
+      900,
+      55
+    ],
+    "timeout": 800,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 150,
+    "next": [
+      "switch_enable_state_target",
+      "switch_enable_state_other",
+      "switch_enable_click_target"
+    ]
+  },
+  "switch_enable_option_wait": {
+    "recognition": "OCR",
+    "expected": "解除连结爆发",
+    "roi": [
+      40,
+      430,
+      900,
+      55
+    ],
+    "timeout": 5000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 150,
+    "next": [
+      "switch_enable_state_target",
+      "switch_enable_state_other",
+      "switch_enable_click_target"
+    ]
+  },
+  "switch_enable_state_target": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      606,
+      531,
+      72,
+      64
+    ],
+    "timeout": 400,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_enable_close_dialog"
+    ]
+  },
+  "switch_enable_state_other": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      906,
+      531,
+      72,
+      64
+    ],
+    "timeout": 400,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_enable_click_target"
+    ]
+  },
+  "switch_enable_click_target": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      640,
+      561,
+      4,
+      4
+    ],
+    "post_delay": 800,
+    "next": [
+      "switch_enable_verify"
+    ]
+  },
+  "switch_enable_verify": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      606,
+      531,
+      72,
+      64
+    ],
+    "timeout": 2500,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_enable_close_dialog"
+    ]
+  },
+  "switch_enable_close_dialog": {
+    "recognition": "OCR",
+    "expected": "关闭",
+    "roi": [
+      560,
+      610,
+      160,
+      60
+    ],
+    "timeout": 2000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_enable_done"
+    ]
+  },
+  "switch_enable_done": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      60,
+      225,
+      280,
+      80
+    ],
+    "timeout": 4000,
+    "action": "DoNothing",
+    "post_delay": 100
+  },
+  "switch_disable_entry": {
+    "recognition": "DirectHit",
+    "action": "DoNothing",
+    "rate_limit": 100,
+    "next": [
+      "switch_disable_open_settings",
+      "switch_disable_click_mainmenu"
+    ]
+  },
+  "switch_disable_open_settings": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      60,
+      225,
+      280,
+      80
+    ],
+    "timeout": 1200,
+    "action": "Click",
+    "post_delay": 1200,
+    "next": [
+      "switch_disable_settings_ready"
+    ]
+  },
+  "switch_disable_click_mainmenu": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      1196,
+      664,
+      4,
+      4
+    ],
+    "post_delay": 1200,
+    "next": [
+      "switch_disable_mainmenu_ready"
+    ]
+  },
+  "switch_disable_mainmenu_ready": {
+    "recognition": "OCR",
+    "expected": "回到标题画面",
+    "roi": [
+      60,
+      515,
+      300,
+      90
+    ],
+    "timeout": 5000,
+    "action": "DoNothing",
+    "post_delay": 200,
+    "next": [
+      "switch_disable_open_settings"
+    ]
+  },
+  "switch_disable_settings_ready": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      560,
+      25,
+      180,
+      60
+    ],
+    "timeout": 6000,
+    "action": "DoNothing",
+    "post_delay": 300,
+    "next": [
+      "switch_disable_tab_battle"
+    ]
+  },
+  "switch_disable_tab_battle": {
+    "recognition": "OCR",
+    "expected": "战斗",
+    "roi": [
+      440,
+      90,
+      120,
+      50
+    ],
+    "timeout": 3000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_disable_option_check",
+      "switch_disable_click_all"
+    ]
+  },
+  "switch_disable_click_all": {
+    "recognition": "OCR",
+    "expected": "所有",
+    "roi": [
+      40,
+      170,
+      420,
+      90
+    ],
+    "timeout": 3000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_disable_option_wait"
+    ]
+  },
+  "switch_disable_option_check": {
+    "recognition": "OCR",
+    "expected": "解除连结爆发",
+    "roi": [
+      40,
+      430,
+      900,
+      55
+    ],
+    "timeout": 800,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 150,
+    "next": [
+      "switch_disable_state_target",
+      "switch_disable_state_other",
+      "switch_disable_click_target"
+    ]
+  },
+  "switch_disable_option_wait": {
+    "recognition": "OCR",
+    "expected": "解除连结爆发",
+    "roi": [
+      40,
+      430,
+      900,
+      55
+    ],
+    "timeout": 5000,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 150,
+    "next": [
+      "switch_disable_state_target",
+      "switch_disable_state_other",
+      "switch_disable_click_target"
+    ]
+  },
+  "switch_disable_state_target": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      906,
+      531,
+      72,
+      64
+    ],
+    "timeout": 400,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_disable_close_dialog"
+    ]
+  },
+  "switch_disable_state_other": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      606,
+      531,
+      72,
+      64
+    ],
+    "timeout": 400,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_disable_click_target"
+    ]
+  },
+  "switch_disable_click_target": {
+    "recognition": "DirectHit",
+    "action": "Click",
+    "target": [
+      940,
+      561,
+      4,
+      4
+    ],
+    "post_delay": 800,
+    "next": [
+      "switch_disable_verify"
+    ]
+  },
+  "switch_disable_verify": {
+    "recognition": "TemplateMatch",
+    "template": [
+      "set_radio_on.png"
+    ],
+    "threshold": 0.85,
+    "roi": [
+      906,
+      531,
+      72,
+      64
+    ],
+    "timeout": 2500,
+    "rate_limit": 100,
+    "action": "DoNothing",
+    "post_delay": 100,
+    "next": [
+      "switch_disable_close_dialog"
+    ]
+  },
+  "switch_disable_close_dialog": {
+    "recognition": "OCR",
+    "expected": "关闭",
+    "roi": [
+      560,
+      610,
+      160,
+      60
+    ],
+    "timeout": 2000,
+    "rate_limit": 100,
+    "action": "Click",
+    "post_delay": 1000,
+    "next": [
+      "switch_disable_done"
+    ]
+  },
+  "switch_disable_done": {
+    "recognition": "OCR",
+    "expected": "设定",
+    "roi": [
+      60,
+      225,
+      280,
+      80
+    ],
+    "timeout": 4000,
+    "action": "DoNothing",
+    "post_delay": 100
+  }
+}

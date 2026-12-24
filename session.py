@@ -45,10 +45,11 @@ class _Worker(QThread):
         self._closing = False
 
     # ---------------------------------------------------------- 外部接口
-    def enqueue(self, name, entry, request=None, pipeline_override=None):
+    def enqueue(self, name, entry, request=None, pipeline_override=None,
+                verify_plan=None):
         if self._closing:
             return
-        self._queue.put((name, entry, request, pipeline_override))
+        self._queue.put((name, entry, request, pipeline_override, verify_plan))
 
     def stop_current(self):
         target = self._runner
@@ -107,7 +108,7 @@ class _Worker(QThread):
             item = self._queue.get()
             if item is None:
                 break
-            name, entry, request, pipeline_override = item
+            name, entry, request, pipeline_override, verify_plan = item
 
             if isinstance(entry, atl.AtlAxis):
                 self.task.emit(name)
@@ -132,7 +133,8 @@ class _Worker(QThread):
             ok = False
             try:
                 ok = self._runner.run(
-                    entry, name=name, pipeline_override=pipeline_override)
+                    entry, name=name, pipeline_override=pipeline_override,
+                    verify_plan=verify_plan)
             except runner.RunnerError as exc:
                 self.log.emit(str(exc))
             self.task.emit("")
@@ -164,6 +166,8 @@ class DeviceSession(QObject):
         self.node_text = ""        # 节点 focus 提示
         self.done_count = 0
         self.fail_count = 0
+        self.shot_ms = None        # 最近一次实测截图耗时（中位数，ms）
+        self.shot_samples = ()     # 各次样本（ms），悬停/详情用
 
         self.atl_overrides = {}
         self._worker = None
@@ -188,7 +192,8 @@ class DeviceSession(QObject):
         return worker.runner if worker is not None else None
 
     # ------------------------------------------------------------ 派发
-    def dispatch(self, name, entry, request=None, pipeline_override=None):
+    def dispatch(self, name, entry, request=None, pipeline_override=None,
+                 verify_plan=None):
         """直接派发一条轴；这台设备正在连接/运行则拒绝（不排队）。"""
         if self.busy or self.current or self._dispatch_pending:
             return False
@@ -204,8 +209,37 @@ class DeviceSession(QObject):
             self._worker.task_done.connect(self._on_task_done)
             self._worker.finished.connect(self._on_thread_finished)
             self._worker.start()
-        self._worker.enqueue(name, entry, request, pipeline_override)
+        self._worker.enqueue(name, entry, request, pipeline_override, verify_plan)
         return True
+
+    # ------------------------------------------------------------ 截图耗时
+    def probe_screencap(self, samples=3, log=None):
+        """实测当前设备的截图耗时，更新并返回 (中位 ms, 各次 ms 列表)。
+
+        已连着（且资源已加载）就直接复用现有控制器；还没连接时临时建一个
+        只连接、不加载资源的 Runner，测完即关，不影响后面派发时的正常连接。
+        失败抛 runner.RunnerError。
+        """
+        target = self.runner
+        temp = None
+        if target is None or not target.ready:
+            temp = runner.Runner(self.base_dir, log=log or (lambda _message: None),
+                                 tag=self.name)
+            try:
+                temp.connect(self.device)
+            except Exception:
+                temp.close()
+                raise
+            target = temp
+        try:
+            median_ms, samples_ms = target.measure_screencap(samples=samples)
+        finally:
+            if temp is not None:
+                temp.close()
+        self.shot_ms = int(round(median_ms))
+        self.shot_samples = tuple(int(round(value)) for value in samples_ms)
+        self.changed.emit()
+        return self.shot_ms, self.shot_samples
 
     def stop(self):
         """停掉当前这条轴。"""
