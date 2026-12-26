@@ -7,10 +7,14 @@
 - ATL / 单 UB 轴：任意点击后延时 1s 截图，5 个号位里同时出现 2 个及以上
   SET（mfd.png 命中）即视为异常 → 按菜单并中止。
 - 只要这 1s 窗口内又有人点击，就把检测时间继续往后延 1s（去抖）。
+- 核对调试（VerifyDebugDumper）：把每一次核对的截图加上 ROI 框与打分标注，
+  保存到 debug/verify，方便回看核对到底看到了什么。
 
 识别只依赖 numpy + PyQt5（发布包自带），不依赖 cv2 / PIL。
 """
 
+import queue
+import re
 import threading
 import time
 from pathlib import Path
@@ -168,6 +172,228 @@ class StateChecker:
         return True, "", actual
 
 
+_ON_COLOR = (34, 197, 94)      # 检测到开（绿）
+_OFF_COLOR = (148, 163, 184)   # 未检测到（灰）
+_BAD_COLOR = (239, 68, 68)     # 与期望不符（红）
+_WARN_COLOR = (251, 191, 36)   # 状态读不出来（黄）
+_PILL_BG = (0, 0, 0, 176)
+
+
+def _state_text(status):
+    """[6 个 bool] -> 'OXOOO auto关'，与 pipeline.restore_status 的写法一致。"""
+    if not status:
+        return ""
+    head = "".join("O" if x else "X" for x in status[:5])
+    if len(status) > 5:
+        return head + " auto" + ("开" if status[5] else "关")
+    return head
+
+
+def _frame_to_qimage(frame, bgr=True):
+    """核对帧（BGR 或 RGB ndarray）-> RGB QImage 副本。"""
+    from PyQt5.QtGui import QImage
+
+    arr = np.asarray(frame)
+    if arr.ndim == 2:
+        arr = np.repeat(arr[:, :, None], 3, axis=2)
+    arr = arr[:, :, :3]
+    if bgr:
+        arr = arr[:, :, ::-1]
+    arr = np.ascontiguousarray(arr, dtype=np.uint8)
+    height, width = arr.shape[0], arr.shape[1]
+    image = QImage(arr.data, width, height, width * 3, QImage.Format_RGB888)
+    return image.copy()
+
+
+def annotate_frame(frame, expected, actual, meta=None, bgr=True):
+    """在核对截图上画出 ROI 框与打分，保存用；返回 QImage。
+
+    expected 为 6 个 bool（开关SET 轴的期望状态），单UB/双SET 核对传 None。
+    meta 可带 axis / row / mode / ok / confirm / stamp。
+    """
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtGui import QColor, QFont, QImage, QPainter, QPen
+
+    meta = dict(meta or {})
+    image = _frame_to_qimage(frame, bgr=bgr)
+    width, height = image.width(), image.height()
+    if not isinstance(image, QImage):
+        return image
+    painter = QPainter(image)
+    try:
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        font = QFont("Microsoft YaHei UI")
+        font.setPixelSize(13)
+        painter.setFont(font)
+        metrics = painter.fontMetrics()
+
+        def pill(x, y, text, color):
+            text_w = metrics.horizontalAdvance(text) + 10
+            text_h = metrics.height() + 4
+            x = int(max(0, min(x, width - text_w)))
+            y = int(max(0, min(y, height - text_h)))
+            painter.fillRect(x, y, text_w, text_h, QColor(*_PILL_BG))
+            painter.setPen(QPen(QColor(*color), 1))
+            painter.drawText(x + 5, y + metrics.ascent() + 2, text)
+            return text_w, text_h
+
+        set_states = tuple(actual.get("set") or ())
+        set_scores = tuple(actual.get("set_scores") or ())
+        for index, (x, y, roi_w, roi_h) in enumerate(SET_ROIS):
+            slot = index + 1
+            on = bool(set_states[index]) if index < len(set_states) else False
+            score = set_scores[index] if index < len(set_scores) else -1.0
+            want = None if expected is None else bool(expected[index])
+            mismatch = want is not None and want != on
+            if mismatch:
+                color = _BAD_COLOR
+            elif on:
+                color = _ON_COLOR
+            else:
+                color = _OFF_COLOR
+            painter.setPen(QPen(QColor(*color), 3 if mismatch else 2))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(x, y, roi_w - 1, roi_h - 1)
+            text = f"{slot}号 {'开' if on else '关'} {score:.2f}"
+            if mismatch:
+                text += f" 期望{'开' if want else '关'}"
+            elif want is not None:
+                text += " ok"
+            pill(x - 2, y - metrics.height() - 6, text, color)
+
+        ax, ay, aw, ah = AUTO_ROI
+        auto = actual.get("auto")
+        auto_scores = tuple(actual.get("auto_scores") or (0.0, 0.0))
+        want_auto = None if expected is None else bool(expected[5])
+        mismatch = False
+        if auto is None:
+            auto_label = "未识别"
+            color = _BAD_COLOR if (want_auto is not None) else _WARN_COLOR
+            mismatch = want_auto is not None
+        else:
+            mismatch = want_auto is not None and want_auto != auto
+            color = _BAD_COLOR if mismatch else (_ON_COLOR if auto else _OFF_COLOR)
+            auto_label = "开" if auto else "关"
+        painter.setPen(QPen(QColor(*color), 3 if mismatch else 2))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRect(ax, ay, aw - 1, ah - 1)
+        auto_text = (f"AUTO {auto_label} on {auto_scores[0]:.2f} "
+                     f"off {auto_scores[1]:.2f}")
+        if mismatch:
+            auto_text += f" 期望{'开' if want_auto else '关'}"
+        tw = metrics.horizontalAdvance(auto_text) + 10
+        pill(width - tw - 4, ay - metrics.height() - 6, auto_text, color)
+
+        # 顶部信息条：轴名 / 时间 / 行号 / 期望 / 结论
+        parts = []
+        axis = str(meta.get("axis") or "")
+        if axis:
+            parts.append(axis)
+        stamp = meta.get("stamp")
+        if stamp:
+            local = time.localtime(stamp)
+            millis = int((stamp - int(stamp)) * 1000)
+            parts.append(f"{time.strftime('%H:%M:%S', local)}.{millis:03d}")
+        mode = meta.get("mode") or ""
+        if mode == "set":
+            row = meta.get("row")
+            row_text = f"第{row + 1}行" if isinstance(row, int) else "第?行"
+            parts.append(f"开关SET {row_text}")
+            if expected is not None:
+                parts.append("期望 " + _state_text(expected))
+        elif mode == "double":
+            parts.append("单UB 双SET核对")
+        ok = meta.get("ok")
+        if ok is not None:
+            verdict = "核对通过" if ok else "状态不符"
+            if meta.get("confirm"):
+                verdict += "（复核）"
+            parts.append(verdict)
+        title = " | ".join(parts)
+        if title:
+            painter.fillRect(0, 0, width, 24, QColor(0, 0, 0, 178))
+            t_color = (255, 255, 255) if ok is None or ok else (255, 160, 160)
+            painter.setPen(QPen(QColor(*t_color), 1))
+            painter.drawText(8, 17, title)
+    finally:
+        painter.end()
+    return image
+
+
+def _sanitize_name(text, fallback="x"):
+    cleaned = re.sub(r'[\\/:*?"<>|\s]+', "_", str(text or "")).strip("_")
+    return cleaned[:60] or fallback
+
+
+class VerifyDebugDumper:
+    """核对调试：后台线程把每次核对的截图加 ROI 与打分标注后写到 debug/verify。"""
+
+    def __init__(self, out_dir):
+        self.out_dir = Path(out_dir)
+        self._queue = queue.Queue()
+        self._thread = None
+
+    def submit(self, frame, expected, actual, meta=None, bgr=True):
+        try:
+            frame = np.array(frame, copy=True)
+        except Exception:
+            return
+        info = dict(meta or {})
+        info.setdefault("stamp", time.time())
+        info["bgr"] = bool(bgr)
+        self._ensure_thread()
+        self._queue.put((frame, expected, actual, info))
+
+    def _ensure_thread(self):
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="verify-debug-dump", daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while True:
+            frame, expected, actual, meta = self._queue.get()
+            try:
+                self._save(frame, expected, actual, meta)
+            except Exception:
+                pass
+
+    def _save(self, frame, expected, actual, meta):
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        image = annotate_frame(
+            frame, expected, actual, meta, bgr=bool(meta.get("bgr", True)))
+        stamp = float(meta.get("stamp") or time.time())
+        local = time.localtime(stamp)
+        millis = int((stamp - int(stamp)) * 1000)
+        stamp_text = f"{time.strftime('%H%M%S', local)}-{millis:03d}"
+        mode = meta.get("mode") or "set"
+        row = meta.get("row")
+        if mode == "set" and isinstance(row, int):
+            label = f"第{row + 1}行"
+        else:
+            label = "双SET"
+        result = "通过" if meta.get("ok") else "不符"
+        if meta.get("confirm"):
+            result += "复核"
+        parts = [
+            _sanitize_name(meta.get("tag"), ""),
+            _sanitize_name(meta.get("axis"), "axis"),
+            label,
+            result,
+            stamp_text,
+        ]
+        name = "_".join(part for part in parts if part)
+        path = self.out_dir / f"{name}.png"
+        index = 2
+        while path.exists():
+            path = self.out_dir / f"{name}-{index}.png"
+            index += 1
+        if not image.save(str(path), "PNG"):
+            raise RuntimeError("核对截图保存失败")
+        return path
+
+
 _CHECKERS = {}
 _CHECKERS_LOCK = threading.Lock()
 
@@ -186,12 +412,13 @@ class AxisVerifier:
     """后台核对线程：点击 → 去抖 1s → 截图检测 → 有问题回调 on_fail。"""
 
     def __init__(self, mode, checker, capture, on_fail, log=None,
-                 plan=None, debounce=DEBOUNCE_SECONDS):
+                 plan=None, debounce=DEBOUNCE_SECONDS, on_sample=None):
         self.mode = mode                      # "set" / "double"
         self.checker = checker
         self._capture = capture
         self._on_fail = on_fail
         self._log = log or (lambda _message: None)
+        self._on_sample = on_sample          # 核对调试：每次核对都回调（可空）
         self._plan = plan or {}
         self.debounce = float(debounce)
         self._row_by_node = {}
@@ -344,7 +571,10 @@ class AxisVerifier:
                 if row is None or not (0 <= row < len(rows)):
                     return
                 expected = rows[row].get("state") or [False] * 6
-                ok, detail, _actual = self.checker.check_expected(frame, expected)
+                ok, detail, actual = self.checker.check_expected(frame, expected)
+                self._emit_sample(frame, expected, actual, {
+                    "mode": "set", "row": row, "ok": ok, "detail": detail,
+                    "confirm": confirm})
                 if not ok:
                     if not confirm:
                         # 首次不符先不按菜单，隔 0.5s 复核一次
@@ -362,11 +592,24 @@ class AxisVerifier:
                     with self._cond:
                         self._confirm_row = None
             else:
-                ok, detail, _actual = self.checker.check_double_set(frame)
+                ok, detail, actual = self.checker.check_double_set(frame)
+                self._emit_sample(frame, None, actual, {
+                    "mode": "double", "row": None, "ok": ok, "detail": detail,
+                    "confirm": False})
                 if not ok:
                     self._fail(detail)
         except Exception as exc:              # noqa: BLE001
             self._log(f"核对异常：{type(exc).__name__}: {exc}")
+
+    def _emit_sample(self, frame, expected, actual, meta):
+        """核对调试回调：失败不能影响核对本身。"""
+        callback = self._on_sample
+        if callback is None:
+            return
+        try:
+            callback(frame, expected, actual, meta)
+        except Exception:
+            pass
 
     def _fail(self, reason):
         with self._cond:

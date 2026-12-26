@@ -1269,7 +1269,8 @@ def _adb_tap_menu(request, root):
                timeout=3)
 
 
-def run_axis(request, log=None, node=None, stop_event=None):
+def run_axis(request, log=None, node=None, stop_event=None, debug=None,
+             verify=True):
     log = log or (lambda _message: None)
     stop_event = stop_event or threading.Event()
     axis = request.axis
@@ -1326,30 +1327,52 @@ def run_axis(request, log=None, node=None, stop_event=None):
 
         verifier = None
         verify_failed = threading.Event()
+        verify_dumper = [None]
         try:
-            resource_root = _find_verify_resource(root)
-            if resource_root is None:
-                log("核对未启用：找不到 resource/image 模板")
+            if not verify:
+                log("核对已关闭")
             else:
-                import verify as verify_mod
-                checker = verify_mod.get_checker(resource_root)
+                resource_root = _find_verify_resource(root)
+                if resource_root is None:
+                    log("核对未启用：找不到 resource/image 模板")
+                else:
+                    import verify as verify_mod
+                    checker = verify_mod.get_checker(resource_root)
 
-                def _on_verify_fail(reason):
-                    verify_failed.set()
-                    stop_event.set()
-                    log(f"核对失败：{reason}，已按菜单并停止")
-                    try:
-                        _adb_tap_menu(request, root)
-                    except Exception as exc:      # noqa: BLE001
-                        log(f"ATL 核对失败后点击菜单出错：{exc}")
+                    def _on_verify_fail(reason):
+                        verify_failed.set()
+                        stop_event.set()
+                        log(f"核对失败：{reason}，已按菜单并停止")
+                        try:
+                            _adb_tap_menu(request, root)
+                        except Exception as exc:      # noqa: BLE001
+                            log(f"ATL 核对失败后点击菜单出错：{exc}")
 
-                def _capture():
-                    return _adb_capture_png(request, root)
+                    def _capture():
+                        return _adb_capture_png(request, root)
 
-                verifier = verify_mod.AxisVerifier(
-                    mode="double", checker=checker, capture=_capture,
-                    on_fail=_on_verify_fail, log=log)
-                log("核对已启用：出现双SET即按菜单并停止")
+                    def _on_verify_sample(frame, expected, actual, meta):
+                        if debug is None or not getattr(
+                                debug, "verify_enabled", False):
+                            return
+                        try:
+                            dumper = verify_dumper[0]
+                            if dumper is None:
+                                dumper = verify_mod.VerifyDebugDumper(
+                                    Path(resource_root).parent / "debug" / "verify")
+                                verify_dumper[0] = dumper
+                            info = dict(meta or {})
+                            info.setdefault("axis", axis.name)
+                            info.setdefault("tag", "ATL")
+                            dumper.submit(frame, expected, actual, info, bgr=False)
+                        except Exception:
+                            pass
+
+                    verifier = verify_mod.AxisVerifier(
+                        mode="double", checker=checker, capture=_capture,
+                        on_fail=_on_verify_fail, log=log,
+                        on_sample=_on_verify_sample)
+                    log("核对已启用：出现双SET即按菜单并停止")
         except Exception as exc:                  # noqa: BLE001
             verifier = None
             log(f"核对未启用：{type(exc).__name__}: {exc}")

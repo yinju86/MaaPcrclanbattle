@@ -37,7 +37,10 @@ class RunnerError(RuntimeError):
 
 
 class DebugOptions:
-    """调试模式的共享开关。
+    """两种调试模式的共享开关。
+
+    - enabled：点击调试，执行轴时保存识别截图到 debug/clicks；
+    - verify_enabled：核对调试，每次核对都保存带 ROI 框与打分的截图到 debug/verify。
 
     主界面每次打开都新建一个（默认关闭、不落盘），所有设备会话共用同一个实例，
     所以界面上勾一下对所有已经连着的设备立即生效，不用重连。
@@ -45,6 +48,7 @@ class DebugOptions:
 
     def __init__(self):
         self.enabled = False
+        self.verify_enabled = False
 
 
 _DEBUG_OCR_RE = re.compile(
@@ -345,6 +349,7 @@ class Runner:
         self._legacy_focus_tips = {}
         self._last_focus_text = ""
         self._dumper = None
+        self._verify_dumper = None
         self._task_name = ""
         self._debug_capture = None
         self._debug_lock = threading.Lock()
@@ -635,6 +640,7 @@ class Runner:
             on_fail=self._verify_fail,
             log=self._log,
             plan=verify_plan,
+            on_sample=self._verify_sample,
         )
 
     def _cancel_verifier(self):
@@ -687,6 +693,26 @@ class Runner:
         if not job.succeeded:
             raise RunnerError("核对截图失败：设备可能已经断开。")
         return job.get()
+
+    def _verify_sample(self, frame, expected, actual, meta):
+        """核对调试：勾选「核对调试」时把每次核对的截图标注后存盘。"""
+        debug = self._debug
+        if debug is None or not getattr(debug, "verify_enabled", False):
+            return
+        try:
+            import verify as verify_mod
+
+            dumper = self._verify_dumper
+            if dumper is None:
+                dumper = verify_mod.VerifyDebugDumper(
+                    self.base_dir / "debug" / "verify")
+                self._verify_dumper = dumper
+            info = dict(meta or {})
+            info.setdefault("axis", self._task_name)
+            info.setdefault("tag", self.tag)
+            dumper.submit(frame, expected, actual, info, bgr=True)
+        except Exception:
+            pass
 
     def _verify_fail(self, reason):
         self._verify_failed = True

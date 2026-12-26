@@ -46,10 +46,11 @@ class _Worker(QThread):
 
     # ---------------------------------------------------------- 外部接口
     def enqueue(self, name, entry, request=None, pipeline_override=None,
-                verify_plan=None):
+                verify_plan=None, verify=True):
         if self._closing:
             return
-        self._queue.put((name, entry, request, pipeline_override, verify_plan))
+        self._queue.put((name, entry, request, pipeline_override, verify_plan,
+                         verify))
 
     def stop_current(self):
         target = self._runner
@@ -86,7 +87,7 @@ class _Worker(QThread):
         self.state.emit(STATE_LOADING)
         active.load_resource()
 
-    def _run_atl(self, request):
+    def _run_atl(self, request, verify=True):
         event = threading.Event()
         self._atl_stop = event
         tag = "ATL"
@@ -96,7 +97,8 @@ class _Worker(QThread):
 
         try:
             return atl.run_axis(request, log=self.log.emit, node=node,
-                                stop_event=event)
+                                stop_event=event, debug=self.debug,
+                                verify=verify)
         except Exception as exc:              # noqa: BLE001
             self.log.emit(f"ATL 执行异常：{type(exc).__name__}: {exc}")
             return False
@@ -108,12 +110,12 @@ class _Worker(QThread):
             item = self._queue.get()
             if item is None:
                 break
-            name, entry, request, pipeline_override, verify_plan = item
+            name, entry, request, pipeline_override, verify_plan, verify = item
 
             if isinstance(entry, atl.AtlAxis):
                 self.task.emit(name)
                 self.state.emit(STATE_RUNNING)
-                ok = self._run_atl(request)
+                ok = self._run_atl(request, verify=verify)
                 self.task.emit("")
                 self.task_done.emit(name, ok)
                 self.state.emit(STATE_READY)
@@ -193,7 +195,7 @@ class DeviceSession(QObject):
 
     # ------------------------------------------------------------ 派发
     def dispatch(self, name, entry, request=None, pipeline_override=None,
-                 verify_plan=None):
+                 verify_plan=None, verify=True):
         """直接派发一条轴；这台设备正在连接/运行则拒绝（不排队）。"""
         if self.busy or self.current or self._dispatch_pending:
             return False
@@ -209,7 +211,8 @@ class DeviceSession(QObject):
             self._worker.task_done.connect(self._on_task_done)
             self._worker.finished.connect(self._on_thread_finished)
             self._worker.start()
-        self._worker.enqueue(name, entry, request, pipeline_override, verify_plan)
+        self._worker.enqueue(name, entry, request, pipeline_override, verify_plan,
+                             verify)
         return True
 
     # ------------------------------------------------------------ 截图耗时

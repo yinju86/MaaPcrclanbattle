@@ -21,13 +21,13 @@ import dll_guard
 dll_guard.preload_msvcp()   # 先于 PyQt5：见 dll_guard 的说明
 
 from PyQt5.QtCore import (QEvent, QPoint, QRect, QSize, Qt, QThread, QTimer,
-                          QUrl, pyqtSignal)
-from PyQt5.QtGui import (QColor, QDesktopServices, QFontMetrics, QImage, QIntValidator,
-                         QPixmap, QTextCharFormat, QTextCursor)
+                          pyqtSignal)
+from PyQt5.QtGui import (QColor, QFontMetrics, QIntValidator, QTextCharFormat,
+                         QTextCursor)
 from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox,
-                             QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel,
+                             QFrame, QHBoxLayout, QInputDialog, QLabel,
                              QLayout, QLineEdit, QListWidget, QListWidgetItem,
-                             QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
+                             QMessageBox, QPlainTextEdit, QPushButton,
                              QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout,
                              QWidget)
 
@@ -455,6 +455,22 @@ QLabel#statusLabel {
 """
 
 
+def _bump_qss_fonts(qss, delta=1):
+    """把 QSS 里所有 font-size 像素值统一加 delta（11→12 这样上调一档）。
+
+    高 DPI 开启后字号本身会随系统缩放放大，但 100% 缩放的机器上 11px 的
+    提示文字偏小，这里整体抬一档保证任何缩放下都可读。
+    """
+    return re.sub(
+        r"font-size:\s*(\d+)px",
+        lambda m: "font-size: %dpx" % (int(m.group(1)) + delta),
+        qss,
+    )
+
+
+_QSS = _bump_qss_fonts(_QSS)
+
+
 def boss_group(name):
     """按 BOSS 编号分组：只认 D1~D5，认不出来归到「其他」。"""
     match = _BOSS_RE.match(name or "")
@@ -693,39 +709,6 @@ class _ScanThread(QThread):
             self.done.emit([], str(exc))
 
 
-class _ImageLabel(QLabel):
-    """按比例缩放的截图，点一下换算回原始坐标。"""
-
-    clicked = pyqtSignal(int, int)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setObjectName("imageLabel")
-        self.setStyleSheet(
-            "QLabel#imageLabel { background:#1e1f22; color:#98a2b3;"
-            " border-radius:8px; font-size:12px; }")
-        self.setMinimumSize(200, 180)
-        self.setAlignment(Qt.AlignCenter)
-        self.setText("还没有截图")
-        self._image_size = (0, 0)
-
-    def set_frame(self, pixmap, size):
-        self._image_size = size
-        self.setPixmap(pixmap)
-
-    def mousePressEvent(self, event):
-        if self._image_size == (0, 0) or self.pixmap().isNull():
-            return
-        area = self.contentsRect()
-        shown = self.pixmap().size()
-        offset_x = area.x() + (area.width() - shown.width()) // 2
-        offset_y = area.y() + (area.height() - shown.height()) // 2
-        x = (event.x() - offset_x) * self._image_size[0] / max(shown.width(), 1)
-        y = (event.y() - offset_y) * self._image_size[1] / max(shown.height(), 1)
-        if 0 <= x < self._image_size[0] and 0 <= y < self._image_size[1]:
-            self.clicked.emit(int(x), int(y))
-
-
 class DeviceCard(QFrame):
     """一台设备一张紧凑的卡：状态、当前轴、完成/失败统计和停止按钮。"""
 
@@ -874,14 +857,22 @@ class CockpitWindow(QWidget):
         self.setObjectName("cockpitRoot")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setWindowTitle("MaaPcrclanbattle 执行台")
-        self.resize(1200, 780)
-        self.setMinimumSize(1040, 660)
+        # 初始尺寸按屏幕可用区域收敛：150% 缩放的 1080p 笔记本逻辑高度只有
+        # 约 680，写死 1200×780 会超出屏幕被任务栏压掉；1366×768 同理。
+        avail = QRect(0, 0, 1280, 800)
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+        min_w = min(1040, max(1000, avail.width() - 60))
+        min_h = min(660, max(560, avail.height() - 110))
+        self.setMinimumSize(min_w, min_h)
+        w = max(min_w, min(1200, avail.width() - 100))
+        h = max(min_h, min(780, avail.height() - 110))
+        self.resize(w, h)
+        self.move(avail.x() + max(0, (avail.width() - w) // 2),
+                  avail.y() + max(0, (avail.height() - h) // 2))
         self.setStyleSheet(_QSS)
         self._build_ui()
-
-        self._shot_timer = QTimer(self)
-        self._shot_timer.setInterval(1000)
-        self._shot_timer.timeout.connect(self._auto_shot)
 
         QTimer.singleShot(0, self.reload_axes)
         QTimer.singleShot(0, self.scan_devices)
@@ -906,7 +897,7 @@ class CockpitWindow(QWidget):
         self.device_panel = self._build_device_panel()
         self.axis_panel = self._build_axis_panel()
         self.detail_panel = self._build_detail_panel()
-        self.device_panel.setMinimumWidth(210)
+        self.device_panel.setMinimumWidth(236)
         self.axis_panel.setMinimumWidth(380)
         self.detail_panel.setMinimumWidth(300)
         self.splitter.addWidget(self.device_panel)
@@ -915,7 +906,7 @@ class CockpitWindow(QWidget):
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 1)
-        self.splitter.setSizes([216, 466, 466])
+        self.splitter.setSizes([244, 456, 456])
         body_layout.addWidget(self.splitter, 1)
         body_layout.addLayout(self._build_status_bar())
 
@@ -1099,6 +1090,20 @@ class CockpitWindow(QWidget):
         remaining_row.addWidget(remaining_unit)
         remaining_row.addStretch(1)
         bar_layout.addLayout(remaining_row)
+
+        verify_row = QHBoxLayout()
+        verify_row.setContentsMargins(0, 0, 0, 0)
+        verify_row.setSpacing(6)
+        self.verify_check = QCheckBox("核对")
+        self.verify_check.setChecked(True)
+        self.verify_check.setToolTip(
+            "勾选后派发时启用打轴核对：开关SET 轴逐行比对 5 个号位 SET 与 AUTO "
+            "状态，单UB 轴出现双 SET 立即按菜单并停止（ATL 轴为双 SET 核对）；\n"
+            "取消勾选则不核对。")
+        verify_row.addWidget(self.verify_check)
+        verify_row.addStretch(1)
+        bar_layout.addLayout(verify_row)
+
         bar_layout.addWidget(self.dispatch_hint)
         bar_layout.addWidget(self.dispatch_button)
         layout.addWidget(bar)
@@ -1244,107 +1249,35 @@ class CockpitWindow(QWidget):
         return page
 
     def _build_debug_page(self):
-        scroll = QScrollArea()
-        scroll.setObjectName("debugScroll")
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.viewport().setStyleSheet("background: transparent;")
-
         page = QWidget()
-        page.setObjectName("debugPage")
-        page.setAutoFillBackground(False)
+        page.setObjectName("subPage")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 2, 0)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        label = QLabel("设备")
-        label.setObjectName("fieldLabel")
-        self.debug_box = QComboBox()
-        self.debug_box.setObjectName("debugCombo")
-        self.debug_box.setFixedHeight(30)
-        self.debug_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.debug_box.setSizeAdjustPolicy(
-            QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.debug_box.setMinimumContentsLength(6)
-        self.debug_box.setMinimumWidth(0)
-        row.addWidget(label)
-        row.addWidget(self.debug_box, 1)
-        layout.addLayout(row)
+        hint = QLabel("两种调试模式默认关闭，每次启动重置；勾选后对所有设备即时生效。")
+        hint.setObjectName("sectionHint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
 
-        shot_row = QHBoxLayout()
-        shot_row.setContentsMargins(0, 0, 0, 0)
-        shot_row.setSpacing(8)
-        self.shot_button = QPushButton("截图")
-        self.shot_button.setObjectName("compactButton")
-        self.shot_button.setFixedHeight(28)
-        self.shot_button.setCursor(Qt.PointingHandCursor)
-        self.shot_button.clicked.connect(self.take_shot)
-        self.auto_shot_box = QCheckBox("每秒刷新")
-        self.auto_shot_box.toggled.connect(self._toggle_auto_shot)
-        self.open_dir_button = QPushButton("截图目录")
-        self.open_dir_button.setObjectName("compactButton")
-        self.open_dir_button.setFixedHeight(28)
-        self.open_dir_button.setCursor(Qt.PointingHandCursor)
-        self.open_dir_button.setToolTip("打开 debug/clicks（调试模式保存的截图）")
-        self.open_dir_button.clicked.connect(self.open_click_dir)
-        shot_row.addWidget(self.shot_button)
-        shot_row.addWidget(self.auto_shot_box)
-        shot_row.addStretch(1)
-        shot_row.addWidget(self.open_dir_button)
-        layout.addLayout(shot_row)
+        self.click_debug_box = QCheckBox("点击调试")
+        self.click_debug_box.setChecked(False)
+        self.click_debug_box.setToolTip(
+            "执行轴时从 OCR 识别开始持续保存截图到 debug/clicks，"
+            "直到识别 UB 成功的那一帧")
+        self.click_debug_box.toggled.connect(self._on_click_debug_toggled)
+        layout.addWidget(self.click_debug_box)
 
-        self.debug_mode_box = QCheckBox("调试模式")
-        self.debug_mode_box.setChecked(False)
-        self.debug_mode_box.setToolTip(
-            "手动勾选后，执行轴时从 OCR 识别开始持续保存截图，"
-            "直到识别 UB 成功的那一帧；默认关闭，每次启动都会重置为关闭")
-        self.debug_mode_box.toggled.connect(self._on_debug_mode_toggled)
-        layout.addWidget(self.debug_mode_box)
+        self.verify_debug_box = QCheckBox("核对调试")
+        self.verify_debug_box.setChecked(False)
+        self.verify_debug_box.setToolTip(
+            "把每一次核对截图都保存下来，画上 ROI 框并把打分写在边上，"
+            "存到 debug/verify")
+        self.verify_debug_box.toggled.connect(self._on_verify_debug_toggled)
+        layout.addWidget(self.verify_debug_box)
 
-        self.shot_label = _ImageLabel()
-        self.shot_label.clicked.connect(self.click_device)
-        layout.addWidget(self.shot_label)
-
-        self.debug_hint = QLabel("点画面 = 点设备（会按原图坐标换算）；执行中的设备请先停止再调试。")
-        self.debug_hint.setObjectName("sectionHint")
-        self.debug_hint.setWordWrap(True)
-        layout.addWidget(self.debug_hint)
-
-        node_title = QLabel("节点定义")
-        node_title.setObjectName("fieldLabel")
-        layout.addWidget(node_title)
-
-        node_row = QHBoxLayout()
-        node_row.setContentsMargins(0, 0, 0, 0)
-        node_row.setSpacing(6)
-        self.node_box = QLineEdit()
-        self.node_box.setObjectName("lineEdit")
-        self.node_box.setPlaceholderText("pipeline 节点名，例如 34067Wtc_0")
-        self.node_box.setFixedHeight(30)
-        self.node_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.node_box.setMinimumWidth(0)
-        node_button = QPushButton("查看定义")
-        node_button.setObjectName("compactButton")
-        node_button.setFixedHeight(30)
-        node_button.setCursor(Qt.PointingHandCursor)
-        node_button.clicked.connect(self.show_node_data)
-        node_row.addWidget(self.node_box, 1)
-        node_row.addWidget(node_button)
-        layout.addLayout(node_row)
-
-        self.node_view = QPlainTextEdit()
-        self.node_view.setObjectName("nodeView")
-        self.node_view.setReadOnly(True)
-        self.node_view.setMaximumHeight(110)
-        self.node_view.setPlaceholderText("节点的 pipeline 定义（JSON）")
-        layout.addWidget(self.node_view)
-
-        scroll.setWidget(page)
-        return scroll
+        layout.addStretch(1)
+        return page
 
     def _build_status_bar(self):
         row = QHBoxLayout()
@@ -1437,7 +1370,6 @@ class CockpitWindow(QWidget):
     def _rebuild_device_area(self):
         self.device_list.blockSignals(True)
         self.device_list.clear()
-        self.debug_box.clear()
         self._cards.clear()
 
         for row, sess in enumerate(self._sessions):
@@ -1449,7 +1381,6 @@ class CockpitWindow(QWidget):
             self.device_list.addItem(item)
             self.device_list.setItemWidget(item, card)
             self._cards[sess.address] = card
-            self.debug_box.addItem(f"{sess.name}（{sess.address}）", sess.address)
         self.device_count_badge.setText(str(len(self._sessions)))
         self.device_list.blockSignals(False)
 
@@ -1468,8 +1399,6 @@ class CockpitWindow(QWidget):
             card = self._cards.get(sess.address)
             if card is not None:
                 card.set_selected(index == row)
-        if 0 <= row < len(self._sessions):
-            self.debug_box.setCurrentIndex(row)
         self._update_detail_panel()
         self._update_dispatch_state()
 
@@ -1478,13 +1407,6 @@ class CockpitWindow(QWidget):
         if 0 <= row < len(self._sessions):
             return self._sessions[row]
         return None
-
-    def debug_session(self):
-        address = self.debug_box.currentData()
-        for sess in self._sessions:
-            if sess.address == address:
-                return sess
-        return self.current_session()
 
     def _stop_current_device(self):
         sess = self.current_session()
@@ -1795,6 +1717,7 @@ class CockpitWindow(QWidget):
             remaining_label = f"余刀剩余时间 {remaining_seconds} 秒"
 
         is_atl = isinstance(entry, atl.AtlAxis)
+        verify_on = bool(self.verify_check.isChecked())
         if not self._probe_before_dispatch(sess, is_atl=is_atl):
             return
 
@@ -1834,12 +1757,15 @@ class CockpitWindow(QWidget):
                 self.append_log(sess, f"ATL 轴无法启动：{exc}")
                 self._set_status("ATL 轴无法启动", "error")
                 return
-            started = sess.dispatch(name, entry, request=request)
+            started = sess.dispatch(name, entry, request=request,
+                                    verify=verify_on)
+            verified_kind = True
         else:
             pipeline_override = None
             verify_plan = None
             kind = _maa_axis_kind(self.base_dir, entry)
-            if kind in ("set", "ub"):
+            verified_kind = kind in ("set", "ub")
+            if verified_kind:
                 try:
                     if remaining_seconds is not None:
                         target = pipeline.normalize_remaining(str(remaining_seconds))
@@ -1848,9 +1774,10 @@ class CockpitWindow(QWidget):
                             self.base_dir, name, entry)
                     pipeline_override = pipeline.runtime_override(
                         self.base_dir, name, entry, target)
-                    verify_plan = pipeline.verification_plan(
-                        self.base_dir, name, entry, target,
-                        nodes=pipeline_override)
+                    if verify_on:
+                        verify_plan = pipeline.verification_plan(
+                            self.base_dir, name, entry, target,
+                            nodes=pipeline_override)
                 except ValueError as exc:
                     QMessageBox.warning(self, "余刀剩余时间", str(exc))
                     return
@@ -1860,7 +1787,7 @@ class CockpitWindow(QWidget):
                     return
             started = sess.dispatch(
                 name, entry, pipeline_override=pipeline_override,
-                verify_plan=verify_plan)
+                verify_plan=verify_plan, verify=verify_on)
         if not started:
             self.append_log(sess, f"设备正在运行中，未排队：{name}")
             self._set_status(f"{sess.name} 正在运行，等当前轴结束再派发", "running")
@@ -1869,25 +1796,33 @@ class CockpitWindow(QWidget):
         suffix_parts = []
         if isinstance(entry, atl.AtlAxis):
             suffix_parts.append("ATL")
+        if verified_kind and not verify_on:
+            suffix_parts.append("核对关")
         if remaining_label:
             suffix_parts.append(remaining_label)
         suffix = f"（{'，'.join(suffix_parts)}）" if suffix_parts else ""
         self.append_log(sess, f"已派发：{name}{suffix}")
 
-    def _on_debug_mode_toggled(self, checked):
+    def _on_click_debug_toggled(self, checked):
         self.debug_options.enabled = bool(checked)
         target = self.base_dir / "debug" / "clicks"
         if checked:
-            self.append_log(None, f"调试模式已开启：执行轴时保存识别截图到 {target}")
-            self._set_status(f"调试模式已开启：识别截图 → {target}", "running")
+            self.append_log(None, f"点击调试已开启：执行轴时保存识别截图到 {target}")
+            self._set_status(f"点击调试已开启：识别截图 → {target}", "running")
         else:
-            self.append_log(None, "调试模式已关闭")
-            self._set_status("调试模式已关闭", "idle")
+            self.append_log(None, "点击调试已关闭")
+            self._set_status("点击调试已关闭", "idle")
 
-    def open_click_dir(self):
-        target = self.base_dir / "debug" / "clicks"
-        target.mkdir(parents=True, exist_ok=True)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+    def _on_verify_debug_toggled(self, checked):
+        self.debug_options.verify_enabled = bool(checked)
+        target = self.base_dir / "debug" / "verify"
+        if checked:
+            self.append_log(
+                None, f"核对调试已开启：每次核对截图（带 ROI 与打分）→ {target}")
+            self._set_status(f"核对调试已开启：核对截图 → {target}", "running")
+        else:
+            self.append_log(None, "核对调试已关闭")
+            self._set_status("核对调试已关闭", "idle")
 
     # ============================================================ 进度/日志
     def _on_session_changed(self):
@@ -1942,86 +1877,6 @@ class CockpitWindow(QWidget):
         for sess in active:
             sess.stop()
         self.append_log(None, f"已请求停止 {len(active)} 台设备")
-
-    # ============================================================ 调试
-    def _toggle_auto_shot(self, enabled):
-        if enabled:
-            self._shot_timer.start()
-            self.take_shot()
-        else:
-            self._shot_timer.stop()
-
-    def _auto_shot(self):
-        sess = self.debug_session()
-        if sess is None or sess.busy:
-            return
-        self.take_shot(silent=True)
-
-    def take_shot(self, silent=False):
-        sess = self.debug_session()
-        if sess is None:
-            if not silent:
-                self.debug_hint.setText("先扫描设备。")
-            return
-        if sess.busy:
-            if not silent:
-                self.debug_hint.setText("这台设备正在跑轴，先停止再截图/点击。")
-            return
-        target = sess.runner
-        if target is None or not target.ready:
-            if not silent:
-                self.debug_hint.setText("这台设备还没连接：派发一条轴，等它连上再来调试。")
-            return
-
-        try:
-            frame = target.screencap()
-        except runner.RunnerError as exc:
-            self.debug_hint.setText(str(exc))
-            return
-
-        if frame is None or getattr(frame, "size", 0) == 0:
-            if not silent:
-                self.debug_hint.setText("截图是空的。")
-            return
-
-        height, width = frame.shape[0], frame.shape[1]
-        image = QImage(frame.data, width, height, frame.strides[0],
-                       QImage.Format_RGB888).rgbSwapped().copy()
-        pixmap = QPixmap.fromImage(image)
-        scaled = pixmap.scaled(self.shot_label.size(), Qt.KeepAspectRatio,
-                               Qt.SmoothTransformation)
-        self.shot_label.set_frame(scaled, (width, height))
-        if not silent:
-            self.debug_hint.setText(f"{sess.name}：{width}×{height}，点画面可直接点击设备。")
-
-    def click_device(self, x, y):
-        sess = self.debug_session()
-        if sess is None or sess.busy:
-            return
-        target = sess.runner
-        if target is None or not target.ready:
-            return
-        try:
-            target.click(x, y)
-            self.debug_hint.setText(f"已点击 ({x}, {y})")
-        except runner.RunnerError as exc:
-            self.debug_hint.setText(str(exc))
-
-    def show_node_data(self):
-        sess = self.debug_session()
-        name = self.node_box.text().strip()
-        if not name:
-            return
-        if sess is None or sess.runner is None:
-            self.node_view.setPlainText("还没有已连接的设备。")
-            return
-        try:
-            data = sess.runner.node_data(name)
-        except runner.RunnerError as exc:
-            self.node_view.setPlainText(str(exc))
-            return
-        self.node_view.setPlainText(
-            json.dumps(data, ensure_ascii=False, indent=2) if data else "没有这条节点。")
 
     # ============================================================ 生成窗口
     def open_generator(self):

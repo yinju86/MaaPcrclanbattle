@@ -538,6 +538,55 @@ class SharedSyncThread(QThread):
             self.fail.emit(str(e))
 
 
+# ================================================================ 检查更新
+# 「帮助 → 检查更新」：只在这里手动触发，平时不联网、不打扰。
+RELEASES_LATEST_API = "https://api.github.com/repos/yinju86/MaaPcrclanbattle/releases/latest"
+
+
+def version_key(text):
+    """版本号转成可比较的 tuple：v5.1.0 → (5, 1, 0, 1)。
+
+    带后缀的预览版（v5.2.0-preview）最后一位是 0，排在同号正式版之前。
+    """
+    s = str(text or "").strip()
+    if s[:1] in ("v", "V"):
+        s = s[1:]
+    main, _, pre = s.partition("-")
+    nums = []
+    for part in main.split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        nums.append(int(digits) if digits else 0)
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums) + (0 if pre else 1,)
+
+
+class UpdateCheckThread(QThread):
+    """后台查 GitHub 最新 Release，避免网络慢时卡住界面。"""
+
+    done = pyqtSignal(dict, str)   # release 信息 / 错误文本（空串表示成功）
+
+    def run(self):
+        try:
+            resp = requests.get(RELEASES_LATEST_API, timeout=8, headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "MaaPcrclanbattle-UpdateCheck",
+            })
+            if resp.status_code != 200:
+                raise RuntimeError(f"HTTP {resp.status_code}")
+            data = resp.json()
+            self.done.emit({
+                "tag": data.get("tag_name") or "",
+                "url": data.get("html_url") or "",
+                "assets": [
+                    (a.get("name", ""), a.get("size", 0), a.get("browser_download_url", ""))
+                    for a in data.get("assets", [])
+                ],
+            }, "")
+        except Exception as exc:                    # noqa: BLE001
+            self.done.emit({}, f"{type(exc).__name__}: {exc}")
+
+
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
@@ -593,6 +642,8 @@ class MainWindow(QWidget):
         
         readme_action = help_menu.addAction('使用说明')
         readme_action.triggered.connect(self.open_readme)
+        update_action = help_menu.addAction('检查更新')
+        update_action.triggered.connect(self.check_updates)
         about_action = help_menu.addAction('关于')
         about_action.triggered.connect(self.show_about)
 
@@ -1638,6 +1689,45 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
             file.write(content + '\n')
 
     
+    def check_updates(self):
+        """帮助 → 检查更新：后台请求 GitHub 最新 Release，回来再弹窗。"""
+        if getattr(self, '_update_thread', None) is not None and self._update_thread.isRunning():
+            return
+        self._update_thread = UpdateCheckThread(self)
+        self._update_thread.done.connect(self._on_update_checked)
+        self._update_thread.start()
+
+    def _on_update_checked(self, info, error):
+        self._update_thread = None
+        if error:
+            QMessageBox.information(
+                self, '检查更新',
+                '检查更新失败：' + error + '\n\n请稍后再试，或直接打开 GitHub 页面查看最新版本：\n'
+                'https://github.com/yinju86/MaaPcrclanbattle/releases')
+            return
+        current = get_version()
+        latest = info.get('tag') or ''
+        if version_key(latest) <= version_key(current):
+            QMessageBox.information(self, '检查更新', '当前已是最新版本（' + current + '）。')
+            return
+        upgrades = [a for a in info.get('assets', []) if 'upgrade' in a[0].lower()]
+        lines = ['发现新版本：' + latest + '（当前 ' + current + '）']
+        if upgrades:
+            name, size, _url = upgrades[0]
+            lines.append('最小升级包：' + name + '（%.1f MB）' % (size / 1048576))
+            lines.append('下载后解压覆盖到程序目录（generator.exe 所在文件夹）即可，用户数据不受影响。')
+        else:
+            lines.append('这个版本没有提供最小升级包，请下载完整 Release 包。')
+        box = QMessageBox(self)
+        box.setWindowTitle('检查更新')
+        box.setIcon(QMessageBox.Information)
+        box.setText('\n'.join(lines))
+        open_btn = box.addButton('打开发布页', QMessageBox.AcceptRole)
+        box.addButton('关闭', QMessageBox.RejectRole)
+        box.exec_()
+        if box.clickedButton() is open_btn and info.get('url'):
+            webbrowser.open(info['url'])
+
     def show_about(self):
         dialog = QDialog(self)
         dialog.setWindowTitle('关于')
@@ -1702,7 +1792,7 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
     def show_script_manager(self):
         dialog = QDialog(self)
         dialog.setWindowTitle('脚本管理')
-        dialog.setFixedSize(400, 500)
+        dialog.setFixedSize(460, 500)
         layout = QVBoxLayout()
         
         # 创建脚本列表
@@ -1710,11 +1800,13 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
         script_list.setColumnCount(2)
         script_list.setHorizontalHeaderLabels(['脚本名称', '操作'])
         script_list.horizontalHeader().setStretchLastSection(True)
+        script_list.setColumnWidth(0, 270)
         layout.addWidget(script_list)
 
         blocked_n = len(load_blocked())
         hint = QLabel(
-            f'删除的脚本会记入「{BLOCKED_FILE}」，之后同步不再自动拉回'
+            f'「读取」把脚本还原到编辑器（表格/文本区），改完可重新生成；'
+            f'「删除」会记入「{BLOCKED_FILE}」，之后同步不再自动拉回'
             + (f'（当前已屏蔽 {blocked_n} 个）' if blocked_n else ''))
         hint.setWordWrap(True)
         hint.setStyleSheet('color: #888; font-size: 11px;')
@@ -1731,15 +1823,156 @@ k---卡帧,卡帧结束请自行set后点击设定键''')
                     name = task.get('name', '')
                     script_list.setItem(row, 0, QTableWidgetItem(name))
                     
-                    # 添加删除按钮
+                    # 操作列：读取（还原到编辑器） + 删除
+                    btn_box = QWidget()
+                    btn_layout = QHBoxLayout(btn_box)
+                    btn_layout.setContentsMargins(2, 0, 2, 0)
+                    btn_layout.setSpacing(4)
+                    read_btn = QPushButton('读取')
+                    read_btn.setToolTip('把这个脚本读回编辑器（表格/文本区），修改后可重新生成')
+                    read_btn.clicked.connect(
+                        lambda checked, t=task, d=dialog: self.read_script(t, d))
                     delete_btn = QPushButton('删除')
                     delete_btn.clicked.connect(lambda checked, n=name: self.delete_script(n, script_list))
-                    script_list.setCellWidget(row, 1, delete_btn)
+                    btn_layout.addWidget(read_btn)
+                    btn_layout.addWidget(delete_btn)
+                    script_list.setCellWidget(row, 1, btn_box)
         except Exception as e:
             QMessageBox.warning(dialog, '错误', f'读取脚本列表失败：{str(e)}')
         
         dialog.setLayout(layout)
         dialog.exec_()
+
+    # ================================================================ 读取脚本
+    @staticmethod
+    def _ub_steps_to_lines(steps, namelist):
+        """单次UB指令步骤 -> 文本区可读的多行（角色名优先，缺名回退号位数字）。"""
+        def call_name(slot, auto=False):
+            name = namelist[slot - 1] if 1 <= slot <= len(namelist) else ''
+            token = name if name else str(slot)
+            return token + ('AUTO' if auto else '')
+
+        lines, current = [], []
+        for kind, value in steps:
+            if kind == 'click':
+                current.append(call_name(int(value)))
+            elif kind == 'auto':
+                current.append(call_name(int(value), auto=True))
+            elif kind == 'delay':
+                current.append(f"d{int(value)}")
+            elif kind == 'wait':
+                if current:
+                    lines.append(current)
+                    current = []
+                minute, _, second = str(value).partition(':')
+                current.append(f"s{int(minute)}{int(second):02d}")
+            elif kind == 'frame':
+                current.append('k')
+        if current:
+            lines.append(current)
+        return [' '.join(line) for line in lines if line]
+
+    def _editor_load_from_task(self, task):
+        """把 interface.json 一条 task 的 axis_meta 还原到主界面（只填界面，不落盘）。
+
+        返回一句摘要（类型 + 行数/步数），失败抛异常。
+        """
+        name = str(task.get('name') or '').strip()
+        if not name:
+            raise ValueError('脚本没有名字')
+        base_name = name
+        offset = ''
+        if len(base_name) >= 5 and base_name[:5].isdigit():
+            offset = base_name[:5]
+            base_name = base_name[5:]
+
+        meta = task.get('axis_meta')
+        if not isinstance(meta, dict):
+            # 旧版脚本没有 axis_meta：SET 可从 pipeline 节点反推，UB 不行
+            path = Path('resource/pipeline') / f'{name}.json'
+            if not path.exists():
+                raise ValueError(f'找不到脚本文件：{path}')
+            data = json.loads(path.read_text(encoding='utf-8'))
+            stripped, _ = pipeline._split_offset(name)
+            kind = pipeline._detect_kind(stripped, data)
+            if kind == 'set':
+                meta = pipeline._meta_from_set_nodes(stripped, data)
+            elif kind == 'ub':
+                raise ValueError('这是旧版单次UB脚本（没有 axis_meta），无法还原到编辑器，请改用分享码读取')
+            else:
+                raise ValueError('认不出脚本类型（不是开关SET / 单次UB）')
+
+        kind = str(meta.get('kind') or '').lower()
+        remaining = meta.get('generated_remaining') or meta.get('base_remaining') \
+            or pipeline.DEFAULT_REMAINING
+
+        if kind == 'set':
+            rows, td = [], {}
+            for index, item in enumerate(meta.get('rows') or []):
+                if not isinstance(item, dict):
+                    continue
+                time_code = pipeline._time_to_code(item.get('time'))
+                state = [bool(v) for v in (item.get('state') or [])]
+                if len(state) == 5:
+                    state.append(False)
+                if len(state) != 6:
+                    raise ValueError(f'第 {index + 1} 行状态位数不对（{len(state)}）')
+                rows.append((time_code, str(item.get('tp', '0')), state))
+                delay = item.get('delay')
+                if delay not in (None, ''):
+                    delay = float(delay)
+                    # 0.015 是 make_set_meta 填的缺省值，不算自定义延时
+                    if abs(delay - 0.015) > 1e-9:
+                        td[index] = delay
+            if not rows:
+                raise ValueError('脚本里没有可还原的行')
+            self._set_mode('set')
+            self.offsetX = offset or '00000'
+            self.input_box.setText(base_name)
+            self.remaining_time_input.setText(str(remaining))
+            self.set_input(rows, td)
+            self.share_box.setText(f"{name}:{sharecode.to_share(rows, td)}")
+            return f'开关SET，{len(rows)} 行'
+
+        if kind == 'ub':
+            namelist = [str(n) for n in (meta.get('namelist') or [])]
+            stepfile = str(meta.get('stepfile') or '')
+            if len(namelist) != 5:
+                raise ValueError(f'角色名数量应为 5 个，实际为 {len(namelist)} 个')
+            try:
+                steps = pipeline.parse_ub_steps(stepfile)
+            except KeyError as exc:
+                raise ValueError(f'指令串无法解析：{exc}')
+            lines = self._ub_steps_to_lines(steps, namelist)
+            speed = meta.get('speed')
+            if speed in (100, 200, 300):
+                self.speed = int(speed)
+            self._set_mode('ub')
+            self.offsetX = offset or '00000'
+            self.input_box.setText(base_name)
+            self.char_input.setText(' '.join(namelist))
+            self.text_edit.setPlainText('\n'.join(lines))
+            self.remaining_time_input.setText(str(remaining))
+            self.share_box.setText(f"{name}#{stepfile}#{' '.join(namelist)}")
+            return f'单次UB，指令 {len(steps)} 步'
+
+        raise ValueError(f'不支持的脚本类型：{kind or "（空）"}')
+
+    def read_script(self, task, dialog=None):
+        """管理脚本 →「读取」：把已生成脚本还原到主界面编辑器。"""
+        name = str((task or {}).get('name') or '').strip()
+        try:
+            summary = self._editor_load_from_task(task)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(dialog or self, '读取脚本失败', f'读取脚本「{name}」失败：{e}')
+            return False
+        if dialog is not None:
+            dialog.accept()
+        QTimer.singleShot(0, lambda: QMessageBox.information(
+            self, '读取脚本',
+            f'已读取脚本「{name}」到编辑器（{summary}）。\n'
+            f'修改后点「生成/一键分享」即可重新生成同名脚本。'))
+        return True
 
     def delete_script(self, script_name, script_list):
         try:
@@ -2062,6 +2295,20 @@ if __name__ == '__main__':
     # 这样命令行调用完全不碰 Qt。
     if cli.is_cli_invocation(sys.argv[1:]):
         sys.exit(cli.main(sys.argv[1:]))
+
+    # 高 DPI 适配：Qt5 默认不做缩放，在 125%/150% 缩放的屏幕上整个界面会按
+    # 1:1 物理像素渲染（字号 11~13px 显得极小、左栏只有 210px）。开启后 QSS
+    # 里的 px 会随系统缩放系数放大；必须在创建 QApplication 之前设置。
+    # 另外 Qt 5.14+ 的默认舍入策略是 Round：1.25 会四舍五入回 1.0（等于没缩放）、
+    # 1.5 会跳到 2.0（界面突然巨大），这里改成 PassThrough 按真实比例缩放。
+    # 用户仍可用环境变量 QT_SCALE_FACTOR / QT_SCALE_FACTOR_ROUNDING_POLICY 覆盖。
+    import os
+    os.environ.setdefault("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough")
+    try:
+        QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+        QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    except Exception:
+        pass
 
     app = QApplication(sys.argv)
 

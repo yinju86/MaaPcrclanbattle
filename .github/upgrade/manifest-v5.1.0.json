@@ -1,0 +1,1022 @@
+{
+ "files": {
+  ".workbuddy/skills/pcr-timeline-to-sharecode/SKILL.md": {
+   "md5": "e9da724730980e2150cd640dbce885dc",
+   "size": 6378
+  },
+  ".workbuddy/skills/pcr-timeline-to-sharecode/references/axis-format.md": {
+   "md5": "60378d7651b585c9e8fbc2834b637e4f",
+   "size": 13197
+  },
+  ".workbuddy/skills/pcr-timeline-to-sharecode/scripts/axis_to_share.py": {
+   "md5": "9bd2b0f366604bc76acccd84ec770c0a",
+   "size": 15761
+  },
+  "LICENSE": {
+   "md5": "c941d6e32d96298c068c6bf464b3129e",
+   "size": 1084
+  },
+  "README.md": {
+   "md5": "1c21b5d3b04d01a080d1ec0f6d180aff",
+   "size": 21822
+  },
+  "_internal/MaaAgentBinary/LICENSE": {
+   "md5": "4ae09d45eac4aa08d013b5f2e01c67f6",
+   "size": 34523
+  },
+  "_internal/MaaAgentBinary/README.md": {
+   "md5": "d1079bffbbcda8835b465f2218fb226c",
+   "size": 344
+  },
+  "_internal/MaaAgentBinary/maatouch/universal/maatouch": {
+   "md5": "5f1a3879e9219c14764dc0903d2b8f7b",
+   "size": 13775
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/bin/minicap": {
+   "md5": "2218e7791bf6918db130f26cfa3711e6",
+   "size": 580128
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/bin/minicap-nopie": {
+   "md5": "2218e7791bf6918db130f26cfa3711e6",
+   "size": 580128
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-21/minicap.so": {
+   "md5": "1e10a92b55c65fa60a4c62fd73f640e2",
+   "size": 22000
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-22/minicap.so": {
+   "md5": "b18cee7784d37c304f0f62bd55526e79",
+   "size": 22000
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-23/minicap.so": {
+   "md5": "13bc61223fed96197bd6b99209fcd13a",
+   "size": 22328
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-24/minicap.so": {
+   "md5": "999d441e2590f928fd825e08b9f07a66",
+   "size": 22576
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-25/minicap.so": {
+   "md5": "d2cb2e44a0ed467f2debd2f372ce5dbd",
+   "size": 22576
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-26/minicap.so": {
+   "md5": "e955e81d273510017f6f1e2d4ff222a7",
+   "size": 23592
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-27/minicap.so": {
+   "md5": "3a986493fb533892d856244fc3d491c6",
+   "size": 23592
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-28/minicap.so": {
+   "md5": "94c80e8a72c58f5aca5fede996d66b55",
+   "size": 68736
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-29/minicap": {
+   "md5": "387fffc56d9f8445e550cab0d3b3e322",
+   "size": 616664
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-29/minicap-nopie": {
+   "md5": "be65b6ae258fd752832a0d9ae8daa4af",
+   "size": 616664
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-29/minicap.so": {
+   "md5": "62ee0d66856e8cb16ec709b113b087e8",
+   "size": 29080
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-30/minicap.so": {
+   "md5": "2b4159dc746d40cbd9a32bb0a9fe9513",
+   "size": 25128
+  },
+  "_internal/MaaAgentBinary/minicap/arm64-v8a/lib/android-31/minicap.so": {
+   "md5": "6e06626632e852cd4a57052edad887d0",
+   "size": 24488
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/bin/minicap": {
+   "md5": "bbceeab63678bd1bd2bcb71807c1c2f7",
+   "size": 366484
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/bin/minicap-nopie": {
+   "md5": "c443b09d877718421174f91b164cab7a",
+   "size": 354196
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-10/minicap.so": {
+   "md5": "5fbf33024a88e6543dfb3e62b2adc87c",
+   "size": 9688
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-14/minicap.so": {
+   "md5": "4d82fdbf34dfe65aefdef998ec957524",
+   "size": 5700
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-15/minicap.so": {
+   "md5": "6e80e7e2a84f57623bf497158f5e0eda",
+   "size": 5700
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-16/minicap.so": {
+   "md5": "a99a57eb98c049029ad906600e770ed3",
+   "size": 9420
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-17/minicap.so": {
+   "md5": "c4ade81c6f8852f83463821e9ed19f0d",
+   "size": 13472
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-18/minicap.so": {
+   "md5": "bde625526c11139d21bc1c7063f357cf",
+   "size": 13492
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-19/minicap.so": {
+   "md5": "5d5db3370d12e54e8e55ebb37d4788d7",
+   "size": 13488
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-21/minicap.so": {
+   "md5": "3fced3300f8c9594d2817db864dfb5b1",
+   "size": 13492
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-22/minicap.so": {
+   "md5": "1524079955e3468881ac38fccc2f9688",
+   "size": 13492
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-23/minicap.so": {
+   "md5": "be7abff0bec53210197ab3a65cc022a6",
+   "size": 22128
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-24/minicap.so": {
+   "md5": "447ca36a6454edc61c927bdf1356d8cd",
+   "size": 22100
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-25/minicap.so": {
+   "md5": "0e7a2713f9afd201963ed22c4b2addc0",
+   "size": 22100
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-26/minicap.so": {
+   "md5": "55ab6c9ebac6b42ca0c0e1880a8249ea",
+   "size": 24760
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-27/minicap.so": {
+   "md5": "c49c21efbd391efe6983fd3c22b9316f",
+   "size": 24784
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-28/minicap.so": {
+   "md5": "a258a86a2a267e3ceb295ce2c7cab244",
+   "size": 28900
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-29/minicap": {
+   "md5": "749963fcc14805c09d518861bbc433ca",
+   "size": 301084
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-29/minicap-nopie": {
+   "md5": "e355b9a57a2b3afe97603a90c5ee78c9",
+   "size": 370424
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-29/minicap.so": {
+   "md5": "165c46c77628e5e5865fef87ba719cce",
+   "size": 28880
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-30/minicap.so": {
+   "md5": "92b570480126f2f869e2d338554f1d6c",
+   "size": 21868
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-31/minicap.so": {
+   "md5": "d05c99a6229da5d36d9bf4596d254e58",
+   "size": 20956
+  },
+  "_internal/MaaAgentBinary/minicap/armeabi-v7a/lib/android-9/minicap.so": {
+   "md5": "5fbf33024a88e6543dfb3e62b2adc87c",
+   "size": 9688
+  },
+  "_internal/MaaAgentBinary/minicap/x86/bin/minicap": {
+   "md5": "d999028de85545eb27ed9ea8fe8f16d6",
+   "size": 989164
+  },
+  "_internal/MaaAgentBinary/minicap/x86/bin/minicap-nopie": {
+   "md5": "c3bdb5c84dc4dda9b1a0585e22a0c64f",
+   "size": 980972
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-14/minicap.so": {
+   "md5": "64dc69f3b7d262291bfa2db485296e0f",
+   "size": 11385
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-15/minicap.so": {
+   "md5": "ed7430d7656abdf68fcceca8a7955019",
+   "size": 11385
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-16/minicap.so": {
+   "md5": "c26b7cabac44e5c70bc9e0038ba3ab68",
+   "size": 11929
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-17/minicap.so": {
+   "md5": "b82ad1152d70dc32bc950b91b8a76266",
+   "size": 23907
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-18/minicap.so": {
+   "md5": "7fb0d91f5df16fdf907772723562165f",
+   "size": 23491
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-19/minicap.so": {
+   "md5": "f5a3a7f947a63357d865d8e3ac876d64",
+   "size": 23725
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-21/minicap.so": {
+   "md5": "bf93da565521abeec813c30ee695edcd",
+   "size": 21676
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-22/minicap.so": {
+   "md5": "c0783dfb30db8c9972d0f8bb829f8c55",
+   "size": 21676
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-23/minicap.so": {
+   "md5": "9be104ed477dd40a9ee9bd44d6d7eb4b",
+   "size": 21932
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-24/minicap.so": {
+   "md5": "bff412fcd6218b886c19310a8ff887e7",
+   "size": 21944
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-25/minicap.so": {
+   "md5": "97608523b1b1209a312a3d597565eaca",
+   "size": 21944
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-26/minicap.so": {
+   "md5": "df73c75234b3e20a77f634aeddc7493a",
+   "size": 22588
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-27/minicap.so": {
+   "md5": "4e002d9c68596dd722e27ed7c1898699",
+   "size": 22564
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-28/minicap.so": {
+   "md5": "12823169509762a1536797f583d7965a",
+   "size": 23032
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-29/minicap": {
+   "md5": "65c3b7c3fc135fd59e3ae74b9422f7bc",
+   "size": 1046356
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-29/minicap-nopie": {
+   "md5": "65c3b7c3fc135fd59e3ae74b9422f7bc",
+   "size": 1046356
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-29/minicap.so": {
+   "md5": "16b228f10a55c512abc390b6c0e6652b",
+   "size": 5156
+  },
+  "_internal/MaaAgentBinary/minicap/x86/lib/android-31/minicap.so": {
+   "md5": "feade14055f75245e9153ceb125652ca",
+   "size": 20532
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/bin/minicap": {
+   "md5": "f32f146e116202ab5568365d7b7a41b5",
+   "size": 936816
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/bin/minicap-nopie": {
+   "md5": "f32f146e116202ab5568365d7b7a41b5",
+   "size": 936816
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-21/minicap.so": {
+   "md5": "f5c996916cb2ae93f71ba36ae35afaa8",
+   "size": 26328
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-22/minicap.so": {
+   "md5": "c5058cbe1ded82c756cdb02f229358e6",
+   "size": 26328
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-23/minicap.so": {
+   "md5": "804eda7173ad3450d36f8dd1170ff3be",
+   "size": 26688
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-24/minicap.so": {
+   "md5": "9d10a2d466d6c6cbf8e5b82ff13bd269",
+   "size": 26672
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-25/minicap.so": {
+   "md5": "47dea4dacc94486ee906c74d44721f9d",
+   "size": 26672
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-26/minicap.so": {
+   "md5": "e7e4b91a8035cdf2ead9fd757af241ac",
+   "size": 27280
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-27/minicap.so": {
+   "md5": "bd6b5d80162e8e04235fd8f5c617c6c1",
+   "size": 27280
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-28/minicap.so": {
+   "md5": "43b1e7f1ecef9e324a0e06a869bd1ccb",
+   "size": 27776
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-29/minicap": {
+   "md5": "b745d4dd780c830e07ec44fee657b42a",
+   "size": 1006208
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-29/minicap-nopie": {
+   "md5": "b745d4dd780c830e07ec44fee657b42a",
+   "size": 1006208
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-29/minicap.so": {
+   "md5": "b6f177d2a45178576859deb17fa05261",
+   "size": 5632
+  },
+  "_internal/MaaAgentBinary/minicap/x86_64/lib/android-31/minicap.so": {
+   "md5": "c52ed7d03ebdb711ccd9fa55f3772379",
+   "size": 20136
+  },
+  "_internal/MaaAgentBinary/minitouch/arm64-v8a/minitouch": {
+   "md5": "e36973a9f6710280dd7fefafeef9f7ed",
+   "size": 34736
+  },
+  "_internal/MaaAgentBinary/minitouch/armeabi-v7a/minitouch": {
+   "md5": "a6ef312c97157466c03e2692240ae220",
+   "size": 34320
+  },
+  "_internal/MaaAgentBinary/minitouch/armeabi/minitouch": {
+   "md5": "8339e86a4bd85d31521aa6d7f8f02664",
+   "size": 34316
+  },
+  "_internal/MaaAgentBinary/minitouch/x86/minitouch": {
+   "md5": "e978b60c9d0061285dde178d87f86448",
+   "size": 34260
+  },
+  "_internal/MaaAgentBinary/minitouch/x86_64/minitouch": {
+   "md5": "87a353eac260f94f7b4a083025134e19",
+   "size": 39016
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Core.dll": {
+   "md5": "817520432a42efa345b2d97f5c24510e",
+   "size": 6023664
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5DBus.dll": {
+   "md5": "0e8ff02d971b61b5d2dd1ac4df01ae4a",
+   "size": 436720
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Gui.dll": {
+   "md5": "47307a1e2e9987ab422f09771d590ff1",
+   "size": 7008240
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Network.dll": {
+   "md5": "3569693d5bae82854de1d88f86c33184",
+   "size": 1340400
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Qml.dll": {
+   "md5": "d055566b5168d7b1d4e307c41ce47c4b",
+   "size": 3591664
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5QmlModels.dll": {
+   "md5": "2030c4177b499e6118be5b9e5761fce1",
+   "size": 438768
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Quick.dll": {
+   "md5": "65f59cfc0c1c060ce20d3b9ceffbaf46",
+   "size": 4148720
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Svg.dll": {
+   "md5": "03761f923e52a7269a6e3a7452f6be93",
+   "size": 330736
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5WebSockets.dll": {
+   "md5": "a016545f963548e0f37885e07ef945c7",
+   "size": 149488
+  },
+  "_internal/PyQt5/Qt5/bin/Qt5Widgets.dll": {
+   "md5": "4cd1f8fdcd617932db131c3688845ea8",
+   "size": 5498352
+  },
+  "_internal/PyQt5/Qt5/bin/d3dcompiler_47.dll": {
+   "md5": "b0ae3aa9dd1ebd60bdf51cb94834cd04",
+   "size": 4173928
+  },
+  "_internal/PyQt5/Qt5/bin/libEGL.dll": {
+   "md5": "bb00ef1dd81296af10fdfa673b4d1397",
+   "size": 25072
+  },
+  "_internal/PyQt5/Qt5/bin/libGLESv2.dll": {
+   "md5": "2247ee4356666335df7d72129af8d600",
+   "size": 3385328
+  },
+  "_internal/PyQt5/Qt5/bin/opengl32sw.dll": {
+   "md5": "7dbc97bfee0c7ac89da8d0c770c977b6",
+   "size": 20923392
+  },
+  "_internal/PyQt5/Qt5/plugins/generic/qtuiotouchplugin.dll": {
+   "md5": "750a31de7840b5eed8ba14c1bd84d348",
+   "size": 68080
+  },
+  "_internal/PyQt5/Qt5/plugins/iconengines/qsvgicon.dll": {
+   "md5": "313f89994f3fea8f67a48ee13359f4ba",
+   "size": 41968
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qgif.dll": {
+   "md5": "52fd90e34fe8ded8e197b532bd622ef7",
+   "size": 39408
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qicns.dll": {
+   "md5": "ad84af4d585643ff94bfa6de672b3284",
+   "size": 45040
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qico.dll": {
+   "md5": "a9abd4329ca364d4f430eddcb471be59",
+   "size": 38384
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qjpeg.dll": {
+   "md5": "16abcceb70ba20e73858e8f1912c05cd",
+   "size": 421360
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qsvg.dll": {
+   "md5": "c0de135782fa0235a0ea8e97898eaf2a",
+   "size": 32240
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qtga.dll": {
+   "md5": "a913276fa25d2e6fd999940454c23093",
+   "size": 31728
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qtiff.dll": {
+   "md5": "9c0acf12d3d25384868dcd81c787f382",
+   "size": 390128
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qwbmp.dll": {
+   "md5": "68919381e3c64e956d05863339f5c68c",
+   "size": 30192
+  },
+  "_internal/PyQt5/Qt5/plugins/imageformats/qwebp.dll": {
+   "md5": "308e4565c3c5646f9abd77885b07358e",
+   "size": 510448
+  },
+  "_internal/PyQt5/Qt5/plugins/platforms/qminimal.dll": {
+   "md5": "2f6d88f8ec3047deaf174002228219ab",
+   "size": 844784
+  },
+  "_internal/PyQt5/Qt5/plugins/platforms/qoffscreen.dll": {
+   "md5": "6407499918557594916c6ab1ffef1e99",
+   "size": 754672
+  },
+  "_internal/PyQt5/Qt5/plugins/platforms/qwebgl.dll": {
+   "md5": "1edcb08c16d30516483a4cbb7d81e062",
+   "size": 482288
+  },
+  "_internal/PyQt5/Qt5/plugins/platforms/qwindows.dll": {
+   "md5": "4931fcd0e86c4d4f83128dc74e01eaad",
+   "size": 1477104
+  },
+  "_internal/PyQt5/Qt5/plugins/platformthemes/qxdgdesktopportal.dll": {
+   "md5": "f66f6e9eda956f72e3bb113407035e61",
+   "size": 68592
+  },
+  "_internal/PyQt5/Qt5/plugins/styles/qwindowsvistastyle.dll": {
+   "md5": "53a85f51054b7d58d8ad7c36975acb96",
+   "size": 144368
+  },
+  "_internal/PyQt5/QtCore.pyd": {
+   "md5": "678fa1496ffdea3a530fa146dedcdbcc",
+   "size": 2483712
+  },
+  "_internal/PyQt5/QtGui.pyd": {
+   "md5": "ae182c36f5839baddc9dcb71192cfa7a",
+   "size": 2494976
+  },
+  "_internal/PyQt5/QtWidgets.pyd": {
+   "md5": "e8c3bfbc19378e541f5f569e2023b7aa",
+   "size": 5144576
+  },
+  "_internal/PyQt5/sip.cp312-win_amd64.pyd": {
+   "md5": "f57134d35976c48ffb955df1739af5d4",
+   "size": 120320
+  },
+  "_internal/VCRUNTIME140.dll": {
+   "md5": "32da96115c9d783a0769312c0482a62d",
+   "size": 120400
+  },
+  "_internal/VCRUNTIME140_1.dll": {
+   "md5": "c0c0b4c611561f94798b62eb43097722",
+   "size": 49776
+  },
+  "_internal/_asyncio.pyd": {
+   "md5": "0ad3abc085f1d954eff9dfa83039ebb7",
+   "size": 74096
+  },
+  "_internal/_bz2.pyd": {
+   "md5": "2be172c3086efe56c7e1d3279142295a",
+   "size": 86896
+  },
+  "_internal/_ctypes.pyd": {
+   "md5": "9314ab9707985aaf6e234b5c1fc3c3c6",
+   "size": 127480
+  },
+  "_internal/_decimal.pyd": {
+   "md5": "240a03069d6968741b703d026337ad2c",
+   "size": 262000
+  },
+  "_internal/_hashlib.pyd": {
+   "md5": "72b2f8cdf8d6b1dbbdd4e0c0bacf849e",
+   "size": 68976
+  },
+  "_internal/_lzma.pyd": {
+   "md5": "7c25a079b992919cc97221955dac050c",
+   "size": 161136
+  },
+  "_internal/_multiprocessing.pyd": {
+   "md5": "6d4d282a857f360ce222036aeb0dbb92",
+   "size": 37368
+  },
+  "_internal/_overlapped.pyd": {
+   "md5": "a7fa2fbc0ae8c41a1911aed0703d37b7",
+   "size": 57336
+  },
+  "_internal/_queue.pyd": {
+   "md5": "6ffc75670dfed859cc7ca266bcc89816",
+   "size": 33784
+  },
+  "_internal/_socket.pyd": {
+   "md5": "0106ee3f61a54d922190b3a01c81a453",
+   "size": 85496
+  },
+  "_internal/_ssl.pyd": {
+   "md5": "ed9242721197fd84231b38e6b42f3f55",
+   "size": 179432
+  },
+  "_internal/_wmi.pyd": {
+   "md5": "c7427027acbd9a0076b598fc71ee45a5",
+   "size": 40304
+  },
+  "_internal/api-ms-win-core-console-l1-1-0.dll": {
+   "md5": "9f746f4f7d845f063fea3c37dcebc27c",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-datetime-l1-1-0.dll": {
+   "md5": "8f8eb9cb9e78e3a611bc8acaec4399cb",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-debug-l1-1-0.dll": {
+   "md5": "226a5983ae2cbbf0c1bda85d65948abc",
+   "size": 21944
+  },
+  "_internal/api-ms-win-core-errorhandling-l1-1-0.dll": {
+   "md5": "c2f8c03ecce9941492bfbe4b82f7d2d5",
+   "size": 22096
+  },
+  "_internal/api-ms-win-core-fibers-l1-1-0.dll": {
+   "md5": "b5e2760c5a46dbeb8ae18c75f335707e",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-fibers-l1-1-1.dll": {
+   "md5": "050a30a687e7a2fa6f086a0db89aa131",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-file-l1-1-0.dll": {
+   "md5": "9f45a47ebfd9d0629f4935764243dd5a",
+   "size": 26152
+  },
+  "_internal/api-ms-win-core-file-l1-2-0.dll": {
+   "md5": "cc228ff8d86b608e73026b1e9960b2f8",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-file-l2-1-0.dll": {
+   "md5": "e368a236f5676a3da44e76870cd691c9",
+   "size": 21960
+  },
+  "_internal/api-ms-win-core-handle-l1-1-0.dll": {
+   "md5": "416aa8314222db6cbb3760856be13d46",
+   "size": 21944
+  },
+  "_internal/api-ms-win-core-heap-l1-1-0.dll": {
+   "md5": "344a09b4be069f86356a89482c156647",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-interlocked-l1-1-0.dll": {
+   "md5": "86023497fa48ca2c7705d3f90b76ebc5",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-kernel32-legacy-l1-1-1.dll": {
+   "md5": "0c1cc0a54d4b38885e1b250b40a34a84",
+   "size": 22080
+  },
+  "_internal/api-ms-win-core-libraryloader-l1-1-0.dll": {
+   "md5": "5fbcb20d99e463259b4f15429010b9cd",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-localization-l1-2-0.dll": {
+   "md5": "5241df2e95e31e73ccfd6357ad309df0",
+   "size": 22080
+  },
+  "_internal/api-ms-win-core-memory-l1-1-0.dll": {
+   "md5": "8d285430e8bda6d5c9b683579adcb180",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-namedpipe-l1-1-0.dll": {
+   "md5": "4a28ca64f44b91f43945ee3971e0996a",
+   "size": 22096
+  },
+  "_internal/api-ms-win-core-processenvironment-l1-1-0.dll": {
+   "md5": "7fd4a71085783ccfe9c289c07bcf9b04",
+   "size": 21968
+  },
+  "_internal/api-ms-win-core-processthreads-l1-1-0.dll": {
+   "md5": "c123f2c161884fbff4f00ef1e1391266",
+   "size": 22096
+  },
+  "_internal/api-ms-win-core-processthreads-l1-1-1.dll": {
+   "md5": "385f562bdc391ccd4f81aca3719f3236",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-profile-l1-1-0.dll": {
+   "md5": "7a629293eeb0bca5f9bdee8ade477c54",
+   "size": 22080
+  },
+  "_internal/api-ms-win-core-rtlsupport-l1-1-0.dll": {
+   "md5": "3c5c7a3130b075b2def5c413c127173f",
+   "size": 21960
+  },
+  "_internal/api-ms-win-core-string-l1-1-0.dll": {
+   "md5": "28005b20fbef6e1db10912d0fdd6471c",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-synch-l1-1-0.dll": {
+   "md5": "436ea0237ed040513ec887046418faaa",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-synch-l1-2-0.dll": {
+   "md5": "8f107a7bc018227b181a0e7e76e9ca39",
+   "size": 22080
+  },
+  "_internal/api-ms-win-core-sysinfo-l1-1-0.dll": {
+   "md5": "b65bf5ef316880fd8d21e1b34eb5c8a9",
+   "size": 22072
+  },
+  "_internal/api-ms-win-core-sysinfo-l1-2-0.dll": {
+   "md5": "fc9fc5f308ffc2d2d71814df8e2ae107",
+   "size": 22080
+  },
+  "_internal/api-ms-win-core-timezone-l1-1-0.dll": {
+   "md5": "43d8d2fb8801c5bd90d9482ddf3ea356",
+   "size": 22056
+  },
+  "_internal/api-ms-win-core-util-l1-1-0.dll": {
+   "md5": "3c58a804b90a0782e80bbbf6c6b6f167",
+   "size": 21944
+  },
+  "_internal/api-ms-win-crt-conio-l1-1-0.dll": {
+   "md5": "5794b8e183eb547aadd5faf30a8c4dd2",
+   "size": 22056
+  },
+  "_internal/api-ms-win-crt-convert-l1-1-0.dll": {
+   "md5": "3560176d0cdbe2f5d33f543348e0a027",
+   "size": 26056
+  },
+  "_internal/api-ms-win-crt-environment-l1-1-0.dll": {
+   "md5": "e93c7f013493b12ad40229b19db02ce6",
+   "size": 22080
+  },
+  "_internal/api-ms-win-crt-filesystem-l1-1-0.dll": {
+   "md5": "47555752931cecf90e796499b62ec729",
+   "size": 22056
+  },
+  "_internal/api-ms-win-crt-heap-l1-1-0.dll": {
+   "md5": "527bbbfded529ea77ee798d94ce0f243",
+   "size": 22096
+  },
+  "_internal/api-ms-win-crt-locale-l1-1-0.dll": {
+   "md5": "09796dab12cbbd920f632aeb89820193",
+   "size": 22080
+  },
+  "_internal/api-ms-win-crt-math-l1-1-0.dll": {
+   "md5": "aa9624cb27cc50a3fbbd3b223a617b1c",
+   "size": 30248
+  },
+  "_internal/api-ms-win-crt-private-l1-1-0.dll": {
+   "md5": "c830c6447e6de3d6a611702c591831e3",
+   "size": 75328
+  },
+  "_internal/api-ms-win-crt-process-l1-1-0.dll": {
+   "md5": "9d6925407136753e8eb8234d59fa3f1f",
+   "size": 22096
+  },
+  "_internal/api-ms-win-crt-runtime-l1-1-0.dll": {
+   "md5": "bbaa58e9e1abdf7d8c4c69652d29d789",
+   "size": 26152
+  },
+  "_internal/api-ms-win-crt-stdio-l1-1-0.dll": {
+   "md5": "ef37235fc43157a4c93241d5e49e304b",
+   "size": 26168
+  },
+  "_internal/api-ms-win-crt-string-l1-1-0.dll": {
+   "md5": "639b1fb35cb61ba633eb1791b750631f",
+   "size": 26176
+  },
+  "_internal/api-ms-win-crt-time-l1-1-0.dll": {
+   "md5": "fccce207a34c947f01d3f23a7dd09569",
+   "size": 22096
+  },
+  "_internal/api-ms-win-crt-utility-l1-1-0.dll": {
+   "md5": "708a5bc205384633a7b6674eecc7f0f0",
+   "size": 21952
+  },
+  "_internal/api-ms-win-eventing-provider-l1-1-0.dll": {
+   "md5": "e44783fc7ec95a6e85b37d6693825c7d",
+   "size": 18856
+  },
+  "_internal/base_library.zip": {
+   "md5": "cc2094cf4218e1dff9bba7d7bc14128b",
+   "size": 1333717
+  },
+  "_internal/certifi/cacert.pem": {
+   "md5": "2977c509d99292699c424b69a0e17761",
+   "size": 223646
+  },
+  "_internal/certifi/py.typed": {
+   "md5": "d41d8cd98f00b204e9800998ecf8427e",
+   "size": 0
+  },
+  "_internal/charset_normalizer/cd.cp312-win_amd64.pyd": {
+   "md5": "5fee9e050e447d3b7b5c505e93ed3dfe",
+   "size": 119808
+  },
+  "_internal/charset_normalizer/md.cp312-win_amd64.pyd": {
+   "md5": "dd89532c2216603856317eb1c4a355ea",
+   "size": 211968
+  },
+  "_internal/libcrypto-3.dll": {
+   "md5": "ae5b2e9a3410839b31938f24b6fc5cd8",
+   "size": 5231472
+  },
+  "_internal/libffi-8.dll": {
+   "md5": "0f8e4992ca92baaf54cc0b43aaccce21",
+   "size": 39696
+  },
+  "_internal/libssl-3.dll": {
+   "md5": "8d4805f0651186046c48d3e2356623db",
+   "size": 794992
+  },
+  "_internal/maa/bin/DirectML.dll": {
+   "md5": "abc458767c27ab4691e8910714d47ed6",
+   "size": 18527776
+  },
+  "_internal/maa/bin/MaaAdbControlUnit.dll": {
+   "md5": "c9f1f892a816197e1be005adc2006cce",
+   "size": 737280
+  },
+  "_internal/maa/bin/MaaAgentClient.dll": {
+   "md5": "f78784c52bf2a8101f38bf25692c743f",
+   "size": 974336
+  },
+  "_internal/maa/bin/MaaAgentServer.dll": {
+   "md5": "6858ff3b75fd0c7a008610119422c686",
+   "size": 1055744
+  },
+  "_internal/maa/bin/MaaCustomControlUnit.dll": {
+   "md5": "287bf73cc182d8e699f24743a9446ea5",
+   "size": 268800
+  },
+  "_internal/maa/bin/MaaDbgControlUnit.dll": {
+   "md5": "f4950ac72d11cfa48579b8551c466c97",
+   "size": 393728
+  },
+  "_internal/maa/bin/MaaFramework.dll": {
+   "md5": "644bf5e62396bda7718d8d15a699ef77",
+   "size": 1710080
+  },
+  "_internal/maa/bin/MaaToolkit.dll": {
+   "md5": "e315b792066a66e9cd3bbebbec207bee",
+   "size": 750592
+  },
+  "_internal/maa/bin/MaaUtils.dll": {
+   "md5": "cbe8ff642b3a64dffa2e88d3f6e8c315",
+   "size": 554496
+  },
+  "_internal/maa/bin/MaaWin32ControlUnit.dll": {
+   "md5": "cac9af196dcfb78ede1b559d0c1d5305",
+   "size": 339968
+  },
+  "_internal/maa/bin/fastdeploy_ppocr_maa.dll": {
+   "md5": "157416ddc7a2f5d032625edebba96247",
+   "size": 1139200
+  },
+  "_internal/maa/bin/onnxruntime_maa.dll": {
+   "md5": "a0afa529576a16f8d8987ff64236e534",
+   "size": 19152896
+  },
+  "_internal/maa/bin/opencv_world4_maa.dll": {
+   "md5": "b153ffb4b99b04bd6620cf26b1ae559b",
+   "size": 13983744
+  },
+  "_internal/msvcp140.dll": {
+   "md5": "96698512de30b02750c9f3e1e24d1bb4",
+   "size": 652136
+  },
+  "_internal/msvcp140_1.dll": {
+   "md5": "40d32563e6a4e31a8acfb25f0f7d5348",
+   "size": 35696
+  },
+  "_internal/msvcp140_2.dll": {
+   "md5": "32bbbf290d4931fd949220da7ed3ba16",
+   "size": 271800
+  },
+  "_internal/numpy.libs/libopenblas64__v0.3.23-293-gc2f4bdbb-gcc_10_3_0-2bde3a66a51006b2b53eb373ff767a3f.dll": {
+   "md5": "5e46c3d334c90c3029eb6ae2a3fe58f2",
+   "size": 38168576
+  },
+  "_internal/numpy/core/_multiarray_tests.cp312-win_amd64.pyd": {
+   "md5": "fb3b38cad2f01d3bc798bccdb258fe0d",
+   "size": 66048
+  },
+  "_internal/numpy/core/_multiarray_umath.cp312-win_amd64.pyd": {
+   "md5": "d55532990dc349038161734250beb3c4",
+   "size": 2842624
+  },
+  "_internal/numpy/fft/_pocketfft_internal.cp312-win_amd64.pyd": {
+   "md5": "12b5c60a32eba22968a38a6802756643",
+   "size": 110080
+  },
+  "_internal/numpy/linalg/_umath_linalg.cp312-win_amd64.pyd": {
+   "md5": "66a39e43ea06165e3b1f85591b8d4166",
+   "size": 106496
+  },
+  "_internal/numpy/random/_bounded_integers.cp312-win_amd64.pyd": {
+   "md5": "529b52c49b02bd2bea730864480deb5f",
+   "size": 231936
+  },
+  "_internal/numpy/random/_common.cp312-win_amd64.pyd": {
+   "md5": "ad51d76ee240bd86a265b24c0b333a68",
+   "size": 166400
+  },
+  "_internal/numpy/random/_generator.cp312-win_amd64.pyd": {
+   "md5": "164836d939fafe8984ecefdcfbb0e5f3",
+   "size": 689152
+  },
+  "_internal/numpy/random/_mt19937.cp312-win_amd64.pyd": {
+   "md5": "584feccdd6b1c2eae4542dd0b904b62f",
+   "size": 75776
+  },
+  "_internal/numpy/random/_pcg64.cp312-win_amd64.pyd": {
+   "md5": "a8e6750ed267966383a609ec792c685f",
+   "size": 81920
+  },
+  "_internal/numpy/random/_philox.cp312-win_amd64.pyd": {
+   "md5": "a60e04b0394c6c866b60e75f400a67ad",
+   "size": 68608
+  },
+  "_internal/numpy/random/_sfc64.cp312-win_amd64.pyd": {
+   "md5": "856ffe343f272e780ac3ed041d897b24",
+   "size": 50688
+  },
+  "_internal/numpy/random/bit_generator.cp312-win_amd64.pyd": {
+   "md5": "a27d874d126df629614703f1134780e4",
+   "size": 160768
+  },
+  "_internal/numpy/random/mtrand.cp312-win_amd64.pyd": {
+   "md5": "ad162eb4f28e629f32406d20dd556a4c",
+   "size": 582656
+  },
+  "_internal/pyexpat.pyd": {
+   "md5": "bf66989dd870664848467c327bdbe1a8",
+   "size": 205304
+  },
+  "_internal/python3.dll": {
+   "md5": "962428e9e68d43ecc16f3e33f2ea8667",
+   "size": 70376
+  },
+  "_internal/python312.dll": {
+   "md5": "de50496cece613ec7ebedbf9f2aefecd",
+   "size": 6945272
+  },
+  "_internal/select.pyd": {
+   "md5": "74b93bc6c37d47011f92024f060c6784",
+   "size": 33136
+  },
+  "_internal/setuptools/_vendor/jaraco/text/Lorem ipsum.txt": {
+   "md5": "4ce7501f6608f6ce4011d627979e1ae4",
+   "size": 1335
+  },
+  "_internal/ucrtbase.dll": {
+   "md5": "286b308df8012a5dfc4276fb16dd9ccc",
+   "size": 1361448
+  },
+  "_internal/unicodedata.pyd": {
+   "md5": "24921918fa1451e9424881aa2867b175",
+   "size": 1140592
+  },
+  "generator.exe": {
+   "md5": "d5d6b2786d27f626135f2d5b69b9d9ec",
+   "size": 6287885
+  },
+  "interface.json": {
+   "md5": "86daa7320b4fd14c332cc8b15389d0fb",
+   "size": 345
+  },
+  "resource/image/adventure.png": {
+   "md5": "f845736f5d4c84c60d7d0575ac631bed",
+   "size": 5202
+  },
+  "resource/image/all.png": {
+   "md5": "dfb4168fedb68eaf4af0565c5b579e7c",
+   "size": 2140
+  },
+  "resource/image/aub.png": {
+   "md5": "38324428389015ddb5a797c47a8e0d27",
+   "size": 180
+  },
+  "resource/image/auto.png": {
+   "md5": "f15728a82778d0f353f9fe5aa6533b99",
+   "size": 2102
+  },
+  "resource/image/autoo.png": {
+   "md5": "536d4f26255a4acfd0010632dcf423f0",
+   "size": 1688
+  },
+  "resource/image/confirm_text.png": {
+   "md5": "b0e6d166d0ae8cdde453ebce3252bd63",
+   "size": 1731
+  },
+  "resource/image/exit.png": {
+   "md5": "016dc89c8e8adf56b73a159cdd8e23f7",
+   "size": 2698
+  },
+  "resource/image/exit2.png": {
+   "md5": "341b5e62b6cd18f9db74e48ef2be1fa1",
+   "size": 3968
+  },
+  "resource/image/fh.png": {
+   "md5": "513fe60da6dfe3792b19dc3b66fa371f",
+   "size": 2525
+  },
+  "resource/image/gb.png": {
+   "md5": "4bb1b6f8dd92509290388f5df01f2148",
+   "size": 2588
+  },
+  "resource/image/kz.png": {
+   "md5": "7d92b7c0d2470f076c3895fd59d9548f",
+   "size": 1799
+  },
+  "resource/image/ljfd.png": {
+   "md5": "bc624098ff4d99521df980808f3d354d",
+   "size": 2304
+  },
+  "resource/image/ljfdo.png": {
+   "md5": "2a60dcd8445ac96f54668405b634a574",
+   "size": 1976
+  },
+  "resource/image/menu.png": {
+   "md5": "a3a1c37bced884ee2dbd572242740f33",
+   "size": 1977
+  },
+  "resource/image/mfd.png": {
+   "md5": "73c411a883fc3ff3256a528f06df3625",
+   "size": 2316
+  },
+  "resource/image/simulation_battle.png": {
+   "md5": "ce88b7283e807c36afaa98a1128b286a",
+   "size": 4169
+  },
+  "resource/image/start.png": {
+   "md5": "eb3cb0199bd080a2b983ae36828b0360",
+   "size": 5114
+  },
+  "resource/image/start0.png": {
+   "md5": "6a0a1d8fc335425ab6e986bbff4f73fb",
+   "size": 3282
+  },
+  "resource/image/start2.png": {
+   "md5": "5c6e7649ac58036abf0c923144a2d42b",
+   "size": 3942
+  },
+  "resource/image/start3.png": {
+   "md5": "f23ccc312a478259de501b4264717714",
+   "size": 3361
+  },
+  "resource/image/support.png": {
+   "md5": "ae43d36e39161102aba22bd1903c78c9",
+   "size": 2240
+  },
+  "resource/image/team_battle.png": {
+   "md5": "320b2f3665dd961ae210b0ae651be5bf",
+   "size": 9084
+  },
+  "resource/kyouka.ico": {
+   "md5": "541cbdca6bfa30c0eb015687778f5acd",
+   "size": 198463
+  },
+  "resource/model/.gitignore": {
+   "md5": "e937d7a161458fb314ccbbce94150e22",
+   "size": 3
+  },
+  "resource/model/ocr/README.md": {
+   "md5": "6b60ca00bde0f10073aa273ff801989b",
+   "size": 611
+  },
+  "resource/model/ocr/det.onnx": {
+   "md5": "362a74fdf2ccd123154f52ef0fa234b2",
+   "size": 4731945
+  },
+  "resource/model/ocr/keys.txt": {
+   "md5": "2ea20fa99a1b4271632125a9c0711ee4",
+   "size": 32871
+  },
+  "resource/model/ocr/rec.onnx": {
+   "md5": "2ea23bf03f8aa6092c2fbebc81c25d64",
+   "size": 10816419
+  },
+  "resource/pipeline/.gitkeep": {
+   "md5": "d41d8cd98f00b204e9800998ecf8427e",
+   "size": 0
+  }
+ },
+ "name": "MaaPcrclanbattle",
+ "version": "v5.1.0"
+}

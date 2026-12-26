@@ -146,6 +146,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      # 升级包脚本（upgrade_pack.py）和基线清单（.github/upgrade/）在仓库里，得先拿下来
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: assets
@@ -155,6 +158,18 @@ jobs:
           for f in *; do
             (cd $f && zip -r ../$f-${{ needs.meta.outputs.tag }}.zip .)
           done
+
+      # 最小升级包：固定基线 v5.1.0 → 本次发布，只含新增/变化的发布文件，
+      # 解压覆盖到程序目录即可。前瞻版（带 - 后缀）不出，避免把预览包当正式升级。
+      - name: Build upgrade package (from v5.1.0)
+        if: ${{ needs.meta.outputs.prerelease != 'true' }}
+        run: |
+          python3 upgrade_pack.py \
+            --new-dir assets/MaaPcrclanbattle-win-x86_64 \
+            --baseline .github/upgrade/manifest-v5.1.0.json \
+            --tag "${{ needs.meta.outputs.tag }}" \
+            --out-dir assets
+
       - uses: softprops/action-gh-release@v2
         with:
           files: assets/*
