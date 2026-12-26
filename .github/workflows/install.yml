@@ -149,14 +149,18 @@ jobs:
       # 升级包脚本（upgrade_pack.py）和基线清单（.github/upgrade/）在仓库里，得先拿下来
       - uses: actions/checkout@v4
 
+      # 注意产物目录不能叫 assets：checkout 出来的仓库里自带一个 assets/（资源源码），
+      # 会和下载的打包产物混在一起
       - uses: actions/download-artifact@v4
         with:
-          path: assets
+          path: release_assets
 
       - run: |
-          cd assets
+          cd release_assets
           for f in *; do
-            (cd $f && zip -r ../$f-${{ needs.meta.outputs.tag }}.zip .)
+            if [ -d "$f" ]; then
+              (cd "$f" && zip -r "../$f-${{ needs.meta.outputs.tag }}.zip" .)
+            fi
           done
 
       # 最小升级包：固定基线 v5.1.0 → 本次发布，只含新增/变化的发布文件，
@@ -165,14 +169,14 @@ jobs:
         if: ${{ needs.meta.outputs.prerelease != 'true' }}
         run: |
           python3 upgrade_pack.py \
-            --new-dir assets/MaaPcrclanbattle-win-x86_64 \
+            --new-dir release_assets/MaaPcrclanbattle-win-x86_64 \
             --baseline .github/upgrade/manifest-v5.1.0.json \
             --tag "${{ needs.meta.outputs.tag }}" \
-            --out-dir assets
+            --out-dir release_assets
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: assets/*
+          files: release_assets/*
           tag_name: ${{ needs.meta.outputs.tag }}
           name: ${{ needs.meta.outputs.release_name }}
           prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
