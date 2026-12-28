@@ -24,6 +24,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import adb_diag
+
 # 连接设备一般一两秒，给足余量防止模拟器启动慢
 CONNECT_TIMEOUT = 60
 # 加载 resource：OCR 模型 20MB 左右，冷启动要几秒
@@ -777,7 +779,11 @@ class Runner:
         from maa.controller import AdbController
 
         self.close()
-        self._log(f"连接设备：{device.get('name') or device.get('address')}")
+        name = device.get("name") or device.get("address") or ""
+        address = str(device.get("address") or "")
+        self._log(f"连接设备：{name}")
+        adb_diag.diagnose_adb(
+            self._log, address, device.get("adb_path") or "")
         try:
             controller = AdbController(
                 adb_path=device["adb_path"],
@@ -790,13 +796,25 @@ class Runner:
         except Exception as exc:
             raise RunnerError(f"创建控制器失败：{exc}") from exc
 
-        job = controller.post_connection()
-        self._wait(job, CONNECT_TIMEOUT, "连接设备")
+        started = time.monotonic()
+        try:
+            job = controller.post_connection()
+            self._wait(job, CONNECT_TIMEOUT, "连接设备")
+        except Exception:
+            elapsed_ms = (time.monotonic() - started) * 1000.0
+            self._log(
+                f"设备连接结果：失败（{name}，耗时 {elapsed_ms:.0f} ms）")
+            raise
+        elapsed_ms = (time.monotonic() - started) * 1000.0
         if not job.succeeded:
+            self._log(
+                f"设备连接结果：失败（{name}，耗时 {elapsed_ms:.0f} ms）")
             raise RunnerError(
                 f"连接 {device.get('address')} 失败：模拟器没启动、ADB 端口不对，"
                 "或设备被别的程序占用。")
         self._controller = controller
+        self._log(
+            f"设备连接结果：成功（{name}，耗时 {elapsed_ms:.0f} ms）")
 
     # ------------------------------------------------------------ 资源
     def load_resource(self):

@@ -16,6 +16,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import adb_diag
+
 DLL_NAME = "PCRAutoTimeline.dll"
 
 _NON_AXIS_FILES = {"timeline.py", "autotimeline.py"}
@@ -500,17 +502,36 @@ def _port_free(port):
     except OSError:
         return False
 
-def _choose_free_port(entries, preferred=1111):
+def _choose_free_port(entries, preferred=1111, log=None):
     used = {port for _serial, port, _remote in entries}
     start = int(preferred or 1111)
+
+    def note(message):
+        if log is not None:
+            try:
+                log(message)
+            except Exception:
+                pass
+
     for port in range(start, start + 100):
         if port in used:
+            note(f"ATL：端口探测 {port}：已被 adb 转发占用，继续尝试")
             continue
-        if _port_free(port):
-            return port
+        if not _port_free(port):
+            note(f"ATL：端口探测 {port}：本机不可绑定（被占用），继续尝试")
+            continue
+        note(f"ATL：端口探测 {port}：可用")
+        return port
     for port in range(1111, 1211):
-        if port not in used and _port_free(port):
-            return port
+        if port in used:
+            note(f"ATL：端口探测 {port}：已被 adb 转发占用，继续尝试")
+            continue
+        if not _port_free(port):
+            note(f"ATL：端口探测 {port}：本机不可绑定（被占用），继续尝试")
+            continue
+        note(f"ATL：端口探测 {port}：可用")
+        return port
+    note(f"ATL：端口探测：{start}~{start + 99} 与 1111~1210 均不可用，回退到 {start}")
     return start
 
 def _kill_tree(pid):
@@ -529,6 +550,7 @@ def _ensure_minitouch(request, log, force_restart=False):
     adb = _adb_for_device(serial, root, request.adb_path)
     key = (str(root.resolve()).lower(), serial)
     logs = log or (lambda _message: None)
+    logs(f"ATL：minitouch 使用 adb：{adb}")
 
     with _SERVICE_LOCK:
         if ":" in serial:
@@ -539,6 +561,8 @@ def _ensure_minitouch(request, log, force_restart=False):
         service = _SERVICES.get(key)
 
         if existing_port is not None and not force_restart:
+            logs(f"ATL：minitouch 端口探测：发现已有转发 tcp:{existing_port}"
+                 f" → localabstract:minitouch，直接复用")
             if service is not None:
                 service.port = existing_port
             return existing_port, True
@@ -546,8 +570,10 @@ def _ensure_minitouch(request, log, force_restart=False):
         port = existing_port
         if port is None and service is not None:
             port = service.port
+            logs(f"ATL：minitouch 端口探测：沿用本进程此前记录的端口 {port}")
         if port is None:
-            port = _choose_free_port(entries, request.port or 1111)
+            logs("ATL：minitouch 端口探测：没有已有转发，开始寻找可用端口")
+            port = _choose_free_port(entries, request.port or 1111, log=logs)
 
         if service is not None:
             if service.proc is not None:
@@ -561,6 +587,7 @@ def _ensure_minitouch(request, log, force_restart=False):
                 adb, "-s", serial, "forward", "--remove", f"tcp:{existing_port}"
             ], timeout=5)
             entries = [item for item in entries if item[0] != serial]
+            logs(f"ATL：minitouch 端口探测：已移除旧转发 tcp:{existing_port}")
 
         logs(f"ATL：正在启动 minitouch（端口 {port}）…")
         created_forward = False
@@ -575,6 +602,7 @@ def _ensure_minitouch(request, log, force_restart=False):
                     detail = _decode_text(push.stdout).strip()
                 logs(f"ATL：推送 minitouch 失败{('：' + detail) if detail else ''}")
                 return port, False
+            logs("ATL：推送 minitouch 成功")
             _run_quiet([
                 adb, "-s", serial, "shell", "chmod", "777",
                 "/data/local/tmp/minitouch",
@@ -601,6 +629,8 @@ def _ensure_minitouch(request, log, force_restart=False):
             _SERVICES[key] = _MinitouchService(
                 adb=adb, serial=serial, port=port, root=str(root),
                 proc=proc, created_forward=created_forward)
+            logs(f"ATL：minitouch 端口转发成功（tcp:{port} → "
+                 f"localabstract:minitouch）")
             logs(f"ATL：minitouch 已就绪（端口 {port}）")
             return port, True
         except Exception as exc:
@@ -1282,6 +1312,8 @@ def run_axis(request, log=None, node=None, stop_event=None, debug=None,
     if stop_event.is_set():
         return False
     log(f"开始执行：{axis.name}（ATL）")
+    adb_diag.diagnose_adb(
+        log, request.device_address, request.adb_path, prefix="ATL：")
     tmp_dir = Path(tempfile.mkdtemp(prefix="maa_pcr_atl_"))
     probe = None
     verifier = None
@@ -1304,6 +1336,7 @@ def run_axis(request, log=None, node=None, stop_event=None, debug=None,
             log("ATL 无法确定模拟器内核 PID，请在派发时填写 PID")
             log(f"执行失败：{axis.name}（ATL）")
             return False
+        log(f"ATL：模拟器 PID：{pid}")
         addr_file = tmp_dir / "live_addr.txt"
         probe = _FrameProbe(pid)
         if not probe.open():

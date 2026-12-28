@@ -32,6 +32,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QChe
                              QWidget)
 
 import atl
+import frame_debug_ui
 import pipeline
 import runner
 import session as session_mod
@@ -843,6 +844,7 @@ class CockpitWindow(QWidget):
         self.base_dir = Path(base_dir) if base_dir else Path.cwd()
         self.generator_factory = generator_factory
         self._generator_window = None
+        self._frame_debug_window = None
         self._scan_thread = None
         self._cards = {}
         self._sessions = []
@@ -1275,6 +1277,20 @@ class CockpitWindow(QWidget):
             "存到 debug/verify")
         self.verify_debug_box.toggled.connect(self._on_verify_debug_toggled)
         layout.addWidget(self.verify_debug_box)
+
+        self.frame_debug_button = QPushButton("逐帧调试")
+        self.frame_debug_button.setFixedHeight(28)
+        self.frame_debug_button.setCursor(Qt.PointingHandCursor)
+        self.frame_debug_button.setToolTip(
+            "打开独立的逐帧调试小窗口：直读模拟器内存显示逻辑帧和渲染帧，"
+            "只读、不操作设备、不影响打轴")
+        self.frame_debug_button.clicked.connect(self.open_frame_debug)
+        frame_row = QHBoxLayout()
+        frame_row.setContentsMargins(0, 0, 0, 0)
+        frame_row.addWidget(self.frame_debug_button)
+        frame_row.addStretch(1)
+        layout.addSpacing(4)
+        layout.addLayout(frame_row)
 
         layout.addStretch(1)
         return page
@@ -1824,6 +1840,27 @@ class CockpitWindow(QWidget):
             self.append_log(None, "核对调试已关闭")
             self._set_status("核对调试已关闭", "idle")
 
+    def open_frame_debug(self):
+        window = self._frame_debug_window
+        if window is not None:
+            window.show()
+            window.raise_()
+            window.activateWindow()
+            return
+        sess = self.current_session()
+        if sess is None:
+            QMessageBox.information(
+                self, "逐帧调试",
+                "先在左侧设备列表选一台设备，再打开逐帧调试。")
+            return
+        window = frame_debug_ui.FrameDebugWindow(sess.name, sess.address)
+        window.destroyed.connect(self._on_frame_debug_closed)
+        self._frame_debug_window = window
+        window.show()
+
+    def _on_frame_debug_closed(self, *_args):
+        self._frame_debug_window = None
+
     # ============================================================ 进度/日志
     def _on_session_changed(self):
         sess = self.sender()
@@ -1905,4 +1942,7 @@ class CockpitWindow(QWidget):
         window = self._generator_window
         if window is not None:
             window.close()
+        frame_window = self._frame_debug_window
+        if frame_window is not None:
+            frame_window.close()
         super().closeEvent(event)
